@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Verifica il valore predefinito che arriva in produzione: nei test non si imposta la configurazione.
+// Verifica il valore predefinito (l'origine locale di Vite): nei test non si imposta la configurazione.
 it('allows the configured frontend origin', function () {
     $origin = 'http://localhost:5173';
 
