@@ -63,7 +63,7 @@ Dalla cartella `frontend/`:
 
 La pagina principale mostra la lista degli ingredienti chiamando `GET /api/v1/ingredients`: per vederla serve il backend acceso (`php artisan serve`, vedi [`../backend/README.md`](../backend/README.md)) con i dati di esempio (`php artisan migrate:fresh --seed`).
 
-In sviluppo il browser chiama l'API **direttamente**, a un indirizzo diverso da quello della pagina (porta 5173 contro 8000). Per il browser sono due origini diverse, quindi l'API deve autorizzarlo con le intestazioni CORS. Con la configurazione predefinita di Laravel la risposta contiene `Access-Control-Allow-Origin: *` (verificato con `curl`), cioè qualunque sito può leggerla: va bene in sviluppo, e va **ristretto prima del deploy**. Se l'origine autorizzata non coincide con quella della pagina, il browser scarta la risposta anche se il server ha risposto `200`, e la pagina mostra il messaggio di errore.
+In sviluppo il browser chiama l'API **direttamente**, da un'origine diversa da quella della pagina (porta 5173 contro 8000), quindi l'API deve autorizzarla con le intestazioni CORS. Le origini permesse sono quelle di `CORS_ALLOWED_ORIGINS` (in `backend/.env.example`, predefinita `http://localhost:5173`), configurate in `backend/config/cors.php`. Se l'origine autorizzata non coincide con quella della pagina, il browser scarta la risposta anche se il server ha risposto `200`, e la pagina mostra il messaggio di errore.
 
 ## Documentazione
 
