@@ -2,10 +2,18 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 // Indirizzo del server. Se non è impostato, Laravel sulla porta 8000 come nel Livello 0.
-// Solo locale: le misure non devono mai colpire un server esterno per sbaglio.
+// Un indirizzo non locale è accettato solo se anche ALLOW_REMOTE_HOST è impostato e
+// BASE_URL è esattamente https://<quell'host>: le misure non devono mai colpire
+// un server esterno per sbaglio.
 const BASE_URL = __ENV.BASE_URL || 'http://127.0.0.1:8000';
-if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL)) {
-  throw new Error('BASE_URL non valido: usa un indirizzo locale, per esempio -e BASE_URL=http://127.0.0.1:8001');
+const ALLOW_REMOTE_HOST = __ENV.ALLOW_REMOTE_HOST || '';
+const isLocal = /^http:\/\/127\.0\.0\.1:\d+$/.test(BASE_URL);
+const isAllowedRemote = ALLOW_REMOTE_HOST !== '' && BASE_URL === `https://${ALLOW_REMOTE_HOST}`;
+if (!isLocal && !isAllowedRemote) {
+  throw new Error(
+    'BASE_URL non valido: usa un indirizzo locale, per esempio -e BASE_URL=http://127.0.0.1:8001, ' +
+    'oppure un server remoto con -e BASE_URL=https://HOST -e ALLOW_REMOTE_HOST=HOST',
+  );
 }
 
 if (!__ENV.ENDPOINT) {

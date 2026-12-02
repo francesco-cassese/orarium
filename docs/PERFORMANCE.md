@@ -292,3 +292,63 @@ I numeri del Livello 1 del 2026-11-05, presi prima di questa regola, sono stati 
 ### Dati
 
 Le mediane di ogni corsa delle 21 prove valide sono in `benchmarks/results/level-01/health-investigation.json`.
+
+## Online su Laravel Cloud (issue #150)
+
+Prima misura del backend distribuito su Laravel Cloud, con le stesse rotte del Livello 0. Non è confrontabile con le misure locali: cambiano computer, server, PHP, `APP_DEBUG` e il percorso di rete.
+
+### Ambiente
+
+- Data: 2026-12-02 (ora italiana). Corse a caldo dalle 04:28:41 alle 04:30:45.
+- Cloud: piano Starter, cluster dell'app Flex 512 MiB, 1 vCPU, EU Central (Francoforte), PHP 8.4.28, Laravel 13.44.1, `APP_ENV=production`, `APP_DEBUG=false`. Commit distribuito: `679e3e7` su `main`.
+- Zend OPcache risulta caricata nella riga di comando di Cloud. Per il server web non è stato verificato.
+- Database: MySQL 8.4, Flex 512 MiB, 5 GiB. Le rotte misurate non lo interrogano.
+- Scale to zero attivo: l'app dorme dopo 5 minuti senza richieste HTTP.
+- Davanti all'app c'è Cloudflare (nodo di Milano, `CF-RAY` con suffisso `MXP`). Su entrambe le rotte `cf-cache-status` era `BYPASS`.
+- Client: lo stesso portatile del Livello 0 (Windows 11 Home 10.0.26200, Intel Core 5 120U, RAM 15.6 GB), collegato alla corrente, in Wi-Fi. Docker Desktop acceso durante le corse a caldo della notte e la prima osservazione a freddo (contenitori in esecuzione non registrati), spento durante l'osservazione delle 17:09. Programmi rimasti aperti: il terminale, due finestre di VS Code, una scheda del browser ferma. Strumento: k6 v2.3.0.
+
+### Metodo
+
+- Rotte: `/up` e `/api/v1/health`.
+- Corse a caldo: k6, un utente virtuale senza pause, 10 secondi per corsa, rotte alternate (`up`, `health`, `up`, `health`…). Sei corse per rotta: la prima scartata come riscaldamento, cinque misurate (corse 2–6).
+- Comando, dalla cartella `benchmarks/`:
+
+```powershell
+k6 run -e "BASE_URL=https://<dominio>" -e "ALLOW_REMOTE_HOST=<dominio>" -e "ENDPOINT=/up" --summary-export results/cloud/up-runN.json smoke.js
+```
+
+  `smoke.js` accetta un server remoto solo se `ALLOW_REMOTE_HOST` è uguale all'host di `BASE_URL`.
+- Calcoli: come nel Livello 0 (mediana e p95 di `http_req_duration` per corsa; mediana tra le corse con minimo e massimo).
+- k6 riusa la connessione: i tempi non includono DNS, TCP e TLS ma includono la rete fino a Cloudflare.
+- Avvio a freddo: una sola richiesta con `curl` a `/up`, misurata con `-w`. La regola è che valga come avvio a freddo solo se la canvas di Cloud mostra «Asleep» prima della richiesta e «Awake for» pochi minuti dopo. L'«attesa dell'app» è il tempo tra il termine di TLS e il primo byte (`time_starttransfer` meno `time_appconnect`).
+- Dall'interno dell'istanza: 20 richieste in sequenza da PHP (`file_get_contents`) a `http://127.0.0.1:8080`, per ogni rotta, dalla console di Cloud.
+
+### Risultati
+
+Corse a caldo, cinque misurate per rotta, nessuna richiesta fallita. I file sono in `benchmarks/results/cloud/`.
+
+| Rotta | Mediana tra le corse | Min–max tra le corse | Mediana dei p95 |
+|---|---|---|---|
+| `/up` | 53.0 ms | 50.2–57.3 ms | 64.5 ms |
+| `/api/v1/health` | 92.3 ms | 89.9–100.6 ms | 109.4 ms |
+
+Avvio a freddo, una richiesta per osservazione:
+
+| Ora | Inattività | Docker Desktop | Attesa dell'app | Totale |
+|---|---|---|---|---|
+| 2026-12-02 03:57 | circa 25 minuti | acceso | 485 ms | 615 ms |
+| 2026-12-02 17:09 | oltre 12 ore | spento | 665 ms | 798 ms |
+
+Dall'interno dell'istanza (20 richieste in sequenza, mediana, minimo e massimo): `/up` 5.6 ms (5.0–8.7), `/api/v1/health` 5.2 ms (4.9–12.8).
+
+### Limiti e osservazioni
+
+- **Non confrontabile con il locale.** Cambiano computer, PHP, server web, `APP_DEBUG` (falso online, vero in locale), OPcache (caricata online, non in locale) e il percorso di rete. La differenza tra circa 5 ms dentro l'istanza e circa 100 ms in locale non dice quale fattore la produce.
+- **`/up` più veloce di `health` da fuori, uguali da dentro.** Da fuori `health` costa circa 39 ms in più; dall'interno le due rotte costano uguale. La differenza nasce quindi fuori dall'applicazione. La causa non è nota. La cache dell'edge è esclusa: entrambe le rotte erano `BYPASS`, con lo stesso `Cache-Control`. In locale l'ordine era l'inverso.
+- **Avvio a freddo.** La documentazione di Cloud indica un risveglio «in under 500 milliseconds» per le taglie Flex nuove; la seconda osservazione l'ha superato. Due osservazioni non sono una distribuzione. Le condizioni sono diverse: inattività (25 minuti contro 12 ore) e Docker Desktop (acceso contro spento).
+- **La prima osservazione è stata verificata dopo.** Alle 03:57 la canvas non era stata controllata prima della richiesta; alle 04:01 mostrava «Awake for 4m», coerente con un risveglio alle 03:57. La regola «Asleep prima, Awake dopo» è stata adottata più tardi.
+- **Una richiesta delle 04:37 non era a freddo.** Dopo oltre 6 minuti di inattività la canvas mostrava «Awake for 12m» (e «18m» alle 04:45), con un'attesa dell'app di 73 ms. Alle 17:08 la canvas mostrava «Asleep for 12h» (durata arrotondata): l'app si è quindi addormentata tra le 04:45 e le 05:38 circa, oltre i 5 minuti impostati. Scheduler, intervallo di risveglio e processi in background erano spenti. La causa non è stata trovata.
+- **Terza osservazione a freddo non ottenuta.** Dalle 17:09 alle 19:27 l'app è rimasta sveglia («Awake for 2h» alle 19:27) senza richieste nostre, con il timeout a 5 minuti. La scheda Monitoring, sulle ultime 6 ore (dalle 13:00 alle 19:27 ora italiana), mostrava 19 richieste, tutte 2XX, solo a `/up` e `/api/v1/health` e tutte dall'Italia, concentrate nell'ora delle nostre prove delle 17:00. Non appare traffico di altra origine, ma il pannello non coincide con il numero delle nostre richieste e non si sa se conti i controlli di salute interni. Il motivo per cui l'app non dormiva non è noto.
+- **Una sola sessione, un solo computer.** Le corse a caldo sono di una sera, dalla stessa rete Wi-Fi. Non esiste un controllo della rete come i file statici del Livello 0.
+- **Il database non è stato interrogato** dalle rotte misurate. `/api/v1/ingredients` risponde con la lista vuota (200).
+- **I «8 ms» di `/up`.** La pagina di `/up` mostra il tempo di rendering di Laravel: non è il tempo di risposta e non è stato usato.
