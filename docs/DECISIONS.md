@@ -318,6 +318,37 @@ Registrata il 26 novembre 2026, con l'issue #142.
 
 **Rivalutare se.** Il paginatore diventa una lista di collegamenti con indirizzi (allora serve `aria-current="page"`), oppure una prova con uno screen reader mostra che questa struttura non aiuta.
 
+## D-016 — Dove pubblicare: Laravel Cloud, piano Starter (deploy)
+
+Decisa il 1 dicembre 2026, registrata il 10 dicembre 2026 (issue #152), dopo il primo deploy (2 dicembre, commit `679e3e7`).
+
+**Contesto.** Il primo deploy lo faccio prima della migrazione a TypeScript (D-006) e prima del Livello 2. Orarium usa PHP, Laravel e MySQL ed è un progetto da mostrare: mi serve un link che funzioni, con dati finti. Il mio vincolo è non spendere tanto.
+
+**Opzioni valutate.** Ho letto le pagine dei fornitori tra il 3 novembre e il 1 dicembre 2026; i prezzi possono essere cambiati.
+- Render, piano gratuito ([articolo](https://render.com/articles/platforms-with-a-real-free-tier-for-developers-in-2026)): scartato. Il servizio si spegne dopo 15 minuti senza visite, e il database gratuito è solo PostgreSQL e scade dopo 30 giorni. A pagamento parte da 7 $/mese.
+- Forge: scartato. Da 12 $/mese più il server, e i backup sono solo nel piano Business (39 $/mese).
+- Fly.io: scartato. PostgreSQL gestito da 38 $/mese (pagina scritta dal fornitore, prezzi del 28 settembre 2026).
+- Vercel: scartato. PHP non è un runtime ufficiale.
+- Il computer di casa: scartato. Dovrebbe restare sempre acceso e espone la rete domestica.
+- Laravel Cloud, piano Starter ([prezzi](https://laravel.com/cloud/docs/pricing)): **scelto**.
+
+**Decisione.** Pubblico su Laravel Cloud, piano Starter: 5 $/mese più consumo, 5 $ di crediti d'uso inclusi, primo mese gratuito (fino al 31 dicembre). Cloud chiede i dati di pagamento anche per il mese gratuito.
+- **Limite di spesa:** 10 $ con «Stop compute at the limit». Il tetto teorico con tutto sempre acceso è più alto (app fino a 7 $/mese, database fino a 8,30 $/mese, backup 0,12 $ per GiB al mese): arrivato al limite, il calcolo si ferma.
+- **Applicazione** `orarium-api`, cartella `/backend`, EU Central (Francoforte), Flex 512 MiB e 1 vCPU, scale to zero dopo 5 minuti. Ho scelto PHP 8.4, la stessa versione della CI.
+- **Database:** Laravel MySQL 8.4 ([documentazione](https://laravel.com/cloud/docs/resources/databases/laravel-mysql)), Flex 512 MiB, 5 GiB, scale to zero dopo 5 minuti, backup giornalieri con retention di 7 giorni, ridimensionamento automatico spento, endpoint pubblico spento. Le credenziali le inietta Cloud; la `APP_KEY` l'ho generata in locale e non è mai nel repository.
+- **Deploy:** push to deploy spento, accesso al repository in sola lettura, controlli di salute su `/up` per l'avvio e la disponibilità ([documentazione](https://laravel.com/cloud/docs/health-checks.md)). Ho lasciato i comandi di build e di deploy ai valori predefiniti: `php artisan optimize` non l'ho aggiunto di proposito, per misurare prima la baseline.
+- **Frontend:** non su Cloud, che non ha un tipo di applicazione per siti statici. La scelta è GitHub Pages; non l'ho ancora fatto.
+
+**Conseguenze.**
+- Il primo deploy è riuscito in 1 minuto e 6 secondi. `/up`, `/api/v1/health` e `/api/v1/ingredients` rispondono 200. `X-Powered-By` non compare nelle intestazioni, e l'intestazione CORS contiene solo l'origine del frontend (PR #149).
+- Il traffico passa da Cloudflare, e il cookie `__cf_bm` è di Cloudflare, non della mia applicazione.
+- Con lo scale to zero il primo visitatore dopo una pausa aspetta di più: in due osservazioni a freddo l'app ha impiegato 485 e 665 ms a rispondere dopo la connessione sicura, contro circa 61 ms a caldo (vedi `PERFORMANCE.md`).
+- Le misure su Cloud e quelle locali non si confrontano tra loro.
+
+**Non verificato.** Se i 5 $ fissi del piano contano nel limite di 10 $: lo controllo in Usage. Il consumo reale: non c'è ancora. Il limite di richieste per IP e l'intestazione HSTS: la documentazione letta il 1 dicembre dice che il limite è dal piano Growth, un articolo dell'8 luglio 2026 dice che è attivo di default, e le intestazioni che ho osservato non mostrano né HSTS né limiti. Se OPcache è attiva nel server web. Perché l'app resta sveglia oltre i 5 minuti impostati: non l'ho capito.
+
+**Rivalutare se.** Il consumo reale supera il limite di 10 $ o i crediti inclusi. La protezione dagli abusi del piano Starter non basta per un link pubblico. Il Livello 2 richiede un dominio proprio (i cookie di sessione dell'autenticazione chiedono lo stesso dominio principale per frontend e backend). Il risveglio dopo una pausa è troppo lento per chi apre il link.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
@@ -337,3 +368,4 @@ Registrata il 26 novembre 2026, con l'issue #142.
 | D-013 | 2026-11-24 | Attesa di 300 ms prima della ricerca     | 1       |
 | D-014 | 2026-11-25 | Dependabot e politica delle versioni     | 1       |
 | D-015 | 2026-11-26 | Paginatore dentro un nav con etichetta   | 1       |
+| D-016 | 2026-12-01 | Dove pubblicare: Laravel Cloud (Starter) | Deploy  |
