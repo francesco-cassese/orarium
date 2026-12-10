@@ -92,6 +92,7 @@ Il workflow non stampa mai una risposta intera dell'API: quella dell'ambiente co
 | 2 | Annullata da me durante l'attesa, per spostare due valori da variabili a segreti (#163). | Nessun deploy. |
 | 3 | Approvata. Il passaggio di avvio è fallito dopo 6 s con «HTTP 201», ma il deploy di `f9bec8f` era partito ed è diventato l'attivo. | L'API risponde 201, non 200 come credevo. Il token, l'identificatore dell'ambiente e i permessi erano giusti. L'errore era nel mio controllo e l'ho corretto (#165). |
 | 4 | Approvata. Riuscita in 1 min 1 s: avvio in 2 s, poi `build.running`, `deployment.running` e `deployment.succeeded` in circa 54 s, e `/up` a 200. Il deploy è quello di `31d2866`. | Tutti i passaggi funzionano: avvio, attesa dello stato, confronto del `commit_hash` e controllo finale. |
+| 5 | Approvata, dopo la PR #169. Riuscita in 59 s e `/up` a 200. Il deploy è quello di `dc9e0b4`. | È la prima corsa che pubblica una modifica vera al codice dell'app (Carbon 3.15.2). Anche `/api/v1/health` risponde 200. |
 
 Nel log della corsa 4 il dominio e l'identificatore dell'ambiente non compaiono in chiaro (0 occorrenze su 156 righe): `env` li stampa come `***`. Il log stampa l'identificatore del deploy, che non è un segreto.
 
