@@ -147,6 +147,29 @@ Dopo la corsa 9 la risposta alla scrittura ha anche l'intestazione `Allow: GET, 
 - Non ho guardato il carico sul database né il comportamento del frontend con le risposte 405 e 429.
 - Se `API_READ_ONLY` viene tolta dalle variabili, le scritture tornano aperte al rilascio successivo.
 
+## Frontend su GitHub Pages
+
+Il frontend è pubblicato da `.github/workflows/pages.yml` (issue #180, PR #181), come previsto in D-016. Parte solo a mano e solo da `main`, come il rilascio del backend, ma senza approvazione: l'ambiente `github-pages` non ha revisori. Le impostazioni su GitHub sono in [REPOSITORY-SETUP.md](REPOSITORY-SETUP.md#pubblicazione-su-github-pages).
+
+Ha tre job:
+1. **Controllo della CI:** i job `backend` e `frontend` devono essere riusciti su quel commit, come in `deploy.yml`.
+2. **Build:** `pnpm exec vite build --base=/orarium/`, perché il sito sta su `https://francesco-cassese.github.io/orarium/` e non sulla radice. L'indirizzo dell'API viene dal segreto `VITE_API_BASE_URL`. Il job si ferma se il segreto è vuoto o se `dist/index.html` non contiene `/orarium/assets/`.
+3. **Pubblicazione:** `upload-pages-artifact` v5.0.0 e `deploy-pages` v5.0.1, fissate al commit. Ho confrontato i due commit con i tag su GitHub (`git ls-remote`) e coincidono. Alla fine un `curl` controlla che la pagina risponda.
+
+### La prova del 10 dicembre 2026
+
+Ho avviato il workflow due volte, la seconda per sbaglio, a pochi minuti dalla prima. Entrambe le corse sono riuscite (53 e 48 secondi) e hanno pubblicato lo stesso commit di `main`, `54a0fe5`. Poi ho controllato:
+- `https://francesco-cassese.github.io/orarium/` risponde 200 (`curl`).
+- Il log della prima corsa non contiene il dominio di Cloud: zero occorrenze di `laravel.cloud`, cercate con `Select-String` sull'output di `gh run view --log`.
+- Nel browser, cercando «farina» compaiono tre righe (farina 00, farina integrale e farina manitoba) con i prezzi del seeder, 1,00, 1,10 e 1,40 € al chilo, e «Pagina 1 di 1». Senza ricerca il paginatore passa alla pagina 2 e torna indietro.
+- La richiesta dal sito all'API è riuscita, quindi le regole CORS di Cloud lasciano passare l'origine `https://francesco-cassese.github.io`.
+
+**Limiti.**
+- I due controlli della build, quello sul segreto vuoto e quello sulla base, non li ho mai visti scattare: ho provato solo il caso in cui tutto va bene.
+- Non ho guardato cosa vede un visitatore alla prima richiesta dopo che l'app di Cloud è andata a riposo. Le misure dell'avvio a freddo sono nella sezione sotto, ma non sul sito pubblicato.
+- Il sito l'ho guardato solo dal mio computer.
+- Non so se la seconda corsa abbia aspettato la prima: il gruppo `pages` è fatto per non annullare quella in corso, ma non l'ho osservato.
+
 ## Avvio a freddo
 
 Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due osservazioni l'attesa dell'app dopo la connessione sicura è stata di 485 e 665 ms, contro circa 61 ms a caldo. Metodo, condizioni e limiti sono in [PERFORMANCE.md](PERFORMANCE.md). L'app è rimasta sveglia più dei 5 minuti impostati più di una volta, e non ho capito perché.
@@ -162,3 +185,5 @@ Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due os
 - Perché `/up` risponde più in fretta di `/api/v1/health` dall'esterno, mentre dall'interno dell'istanza le due rotte costano uguale.
 - La build fallita, il caso di `main` che avanza durante l'attesa e la risposta `202` del workflow di rilascio: non li ho provati.
 - Il rifiuto del seeder della demo su una tabella piena, su Cloud: l'ho visto solo sul database locale.
+- Il rifiuto della build di Pages con il segreto vuoto o con la base sbagliata: non l'ho provato.
+- La prima visita al sito pubblicato dopo che l'app di Cloud è andata a riposo: non l'ho misurata.
