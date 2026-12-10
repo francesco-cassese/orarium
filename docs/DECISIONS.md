@@ -365,7 +365,7 @@ Decisa il 10 dicembre 2026 (issue #160).
 - Il primo job, senza segreti, controlla che i job `backend` e `frontend` siano riusciti sul commit.
 - Il job di rilascio usa l'ambiente GitHub `production`: il revisore sono io, il bypass degli amministratori è spento, e può partire solo da `main`. «Prevent self-review» è spento, perché il progetto è gestito da una persona sola.
 - Il job controlla che `main` non sia avanzato dopo l'avvio, avvia il deploy con `POST /environments/{environment}/deployments` e un `Idempotency-Key`, e confronta il `commit_hash` della risposta con il commit del run. Poi legge lo stato con `GET /deployments/{deployment}` ogni 10 secondi, fino a 10 minuti, e controlla che `/up` risponda 200.
-- Il token di Cloud è un segreto dell'ambiente: permessi `deployment.create` e `environment.view`, accesso solo all'ambiente `production` di `orarium-api`, scadenza il 10 giugno 2027. L'identificatore dell'ambiente e l'indirizzo dell'app sono variabili dell'ambiente.
+- Il token di Cloud è un segreto dell'ambiente: permessi `deployment.create` e `environment.view`, accesso solo all'ambiente `production` di `orarium-api`, scadenza il 10 giugno 2027. L'identificatore dell'ambiente e l'indirizzo dell'app sono segreti dell'ambiente, e non variabili: il passaggio di controllo stampa nel log i valori di `env` (l'ho visto con `REPO` e `SHA`), e il repository è pubblico.
 - Il workflow non stampa mai una risposta dell'API: la risposta dell'ambiente include le variabili d'ambiente con i loro valori.
 
 **Conseguenze.**
