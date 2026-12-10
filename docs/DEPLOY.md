@@ -73,22 +73,33 @@ Nella pagina di ogni deploy il menu del pulsante **Redeploy** ha due voci: «Red
 
 ## Rilascio con GitHub Actions
 
-Il file `.github/workflows/deploy.yml` avvia un deploy con l'API di Cloud. Parte solo a mano, da `main` (D-017). Non l'ho avviato su Cloud: qui descrivo cosa fa il file, non cosa ha prodotto.
+Il file `.github/workflows/deploy.yml` avvia un deploy con l'API di Cloud. Parte solo a mano, da `main` (D-017). L'ho provato il 10 dicembre 2026: le corse sono nella tabella più sotto.
 
 1. **Controllo della CI**, senza segreti: i job `backend` e `frontend` devono essere riusciti sul commit del run.
 2. **Approvazione:** il job di rilascio usa l'ambiente `production` e aspetta la mia approvazione. Le impostazioni dell'ambiente sono in [REPOSITORY-SETUP.md](REPOSITORY-SETUP.md).
 3. **Controllo di `main`:** se `main` è avanzato dopo l'avvio del run, il job si ferma, perché l'API non permette di scegliere il commit.
-4. **Avvio:** `POST /environments/{environment}/deployments` con un `Idempotency-Key`. Il job si ferma se la risposta non è 200 o se il `commit_hash` non è quello del run.
+4. **Avvio:** `POST /environments/{environment}/deployments` con un `Idempotency-Key`. Il job si ferma se la risposta non è 200, 201 o 202, o se il `commit_hash` non è quello del run.
 5. **Attesa:** legge lo stato con `GET /deployments/{deployment}` ogni 10 secondi, fino a 10 minuti. Riesce con `deployment.succeeded`. Si ferma con `build.failed`, `deployment.failed`, `failed` o `cancelled`, e stampa il `failure_reason` (fino a 3000 caratteri).
 6. **Controllo finale:** `/up` deve rispondere 200, con cinque tentativi a 5 secondi l'uno dall'altro.
 
 Il workflow non stampa mai una risposta intera dell'API: quella dell'ambiente contiene le variabili d'ambiente con i loro valori.
 
+### Le corse del 10 dicembre 2026
+
+| Corsa | Esito | Cosa ha mostrato |
+|---|---|---|
+| 1 | Approvazione rifiutata da me. `verify` riuscito in 4 s, `deploy` senza nessun passaggio eseguito. | Il rifiuto ferma il job e su Cloud non compare nessun deploy. Il controllo della CI funziona con il solo permesso `contents: read`. |
+| 2 | Annullata da me durante l'attesa, per spostare due valori da variabili a segreti (#163). | Nessun deploy. |
+| 3 | Approvata. Il passaggio di avvio è fallito dopo 6 s con «HTTP 201», ma il deploy di `f9bec8f` era partito ed è diventato l'attivo. | L'API risponde 201, non 200 come credevo. Il token, l'identificatore dell'ambiente e i permessi erano giusti. L'errore era nel mio controllo e l'ho corretto (#165). |
+| 4 | Approvata. Riuscita in 1 min 1 s: avvio in 2 s, poi `build.running`, `deployment.running` e `deployment.succeeded` in circa 54 s, e `/up` a 200. Il deploy è quello di `31d2866`. | Tutti i passaggi funzionano: avvio, attesa dello stato, confronto del `commit_hash` e controllo finale. |
+
+Nel log della corsa 4 il dominio e l'identificatore dell'ambiente non compaiono in chiaro (0 occorrenze su 156 righe): `env` li stampa come `***`. Il log stampa l'identificatore del deploy, che non è un segreto.
+
 **Limiti.**
-- Non l'ho avviato su Cloud: non so se l'API risponde come dice la documentazione, e non ho provato né l'approvazione né i casi di errore.
-- Per il deploy hook la documentazione dice che, senza `commit_hash`, Cloud pubblica l'ultimo commit del ramo. Per l'API di avvio non dice quale commit pubblica.
-- Se l'API risponde `202` (deploy in coda mentre le risorse si preparano), il workflow lo tratta come un errore.
-- Non so se il permesso `environment.view`, che serve a leggere lo stato, permette di leggere anche i valori delle variabili d'ambiente.
+- Non ho provato la build fallita, il caso in cui `main` avanza durante l'attesa dell'approvazione, la risposta `202` e l'attesa oltre i 10 minuti.
+- L'API di avvio non dice quale commit pubblica. Nelle due corse approvate ha pubblicato il commit attuale di `main`, che era anche quello del run: non so cosa farebbe se `main` avanzasse tra il controllo e la chiamata.
+- Per il deploy hook la documentazione dice che, senza `commit_hash`, Cloud pubblica l'ultimo commit del ramo.
+- Il permesso `environment.view` basta per leggere lo stato di un deploy. Non ho mai letto la risposta dell'ambiente, quindi non so se mostrerebbe i valori delle variabili d'ambiente.
 - Con «Prevent self-review» spento, l'approvazione è un controllo che faccio io su me stesso.
 
 ## Avvio a freddo
@@ -102,4 +113,4 @@ Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due os
 - Se OPcache è attiva nel server web di Cloud: risulta caricata nella riga di comando.
 - Perché l'app resta sveglia oltre il timeout.
 - Perché `/up` risponde più in fretta di `/api/v1/health` dall'esterno, mentre dall'interno dell'istanza le due rotte costano uguale.
-- Se il workflow di rilascio completa un deploy su Cloud: non l'ho avviato.
+- La build fallita, il caso di `main` che avanza durante l'attesa e la risposta `202` del workflow di rilascio: non li ho provati.
