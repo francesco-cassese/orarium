@@ -373,7 +373,9 @@ Decisa il 10 dicembre 2026 (issue #160).
 - Con «Prevent self-review» spento, l'approvazione è un controllo che faccio io su me stesso, non la revisione di un'altra persona.
 - Il token scade il 10 giugno 2027.
 
-**Non verificato.** Che il workflow completi un deploy su Cloud: non l'ho avviato. Se `environment.view` permette di leggere i valori delle variabili d'ambiente: la documentazione non lo dice. Se il primo job legge i controlli con il solo permesso `contents: read`. Quale commit pubblica l'API: per il deploy hook la documentazione dice l'ultimo commit del ramo, per l'API non dice niente. Se l'identificatore copiato con «Copy ID» è quello dell'ambiente. Come risponde l'API quando restituisce `202`.
+**Provato il 10 dicembre 2026.** Il rifiuto dell'approvazione ferma il job. L'API risponde 201 e non 200: l'ho scoperto nella corsa 3, che ha pubblicato il deploy ma è finita in errore, e l'ho corretto (#165). La corsa 4 ha completato avvio, attesa fino a `deployment.succeeded`, confronto del `commit_hash` e `/up` a 200. Il permesso `contents: read` basta per leggere i controlli, l'identificatore copiato con «Copy ID» era quello dell'ambiente, e l'API ha pubblicato il commit attuale di `main`. Nel log i valori di `env` dell'indirizzo e dell'identificatore sono `***`.
+
+**Non verificato.** Se `environment.view` permette di leggere i valori delle variabili d'ambiente: l'attesa usa quel permesso e funziona, ma non ho mai letto la risposta dell'ambiente. Cosa pubblicherebbe l'API se `main` avanzasse tra il controllo e la chiamata. Come risponde l'API con `202`. Una build fallita e un'attesa oltre i 10 minuti.
 
 **Rivalutare se.** Il deploy fallisce per un motivo che i controlli del workflow non vedono. Lavoro con altre persone: in quel caso accendo «Prevent self-review». Il token viene compromesso: lo revoco e ne creo un altro.
 
