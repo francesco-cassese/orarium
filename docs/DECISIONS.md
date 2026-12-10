@@ -379,6 +379,42 @@ Decisa il 10 dicembre 2026 (issue #160).
 
 **Rivalutare se.** Il deploy fallisce per un motivo che i controlli del workflow non vedono. Lavoro con altre persone: in quel caso accendo «Prevent self-review». Il token viene compromesso: lo revoco e ne creo un altro.
 
+## D-018 — Dati della demo: un elenco scritto a mano (deploy)
+
+Decisa il 10 dicembre 2026 (issue #172).
+
+**Contesto.** Il database di produzione su Cloud è vuoto: il 2 dicembre `GET /api/v1/ingredients` ha risposto con `data` vuoto. Per una demo che si possa guardare servono ingredienti con nomi leggibili e prezzi credibili. L'unico seeder che c'è, `IngredientSeeder`, inserisce 20.000 righe casuali con nomi ripetuti e si rifiuta di girare in produzione.
+
+**Opzioni valutate.**
+- Usare `IngredientSeeder` in produzione: scartato. Si rifiuta di girare in produzione, e anche togliendo il blocco una pagina della demo mostrerebbe lo stesso nome molte volte con prezzi casuali.
+- Cambiare `IngredientSeeder` per produrre poche righe: scartato. I numeri del Livello 1 sono misurati su quelle 20.000 righe con un seme fisso: cambiarlo renderebbe quelle misure non ripetibili.
+- Leggere i prezzi da una fonte esterna con il codice del seeder: scartato. Open Prices ha pochi prezzi italiani per queste voci (vedi sotto), i dati cambiano da un giorno all'altro e il seeder non darebbe più gli stessi risultati. In più la licenza ODbL darebbe obblighi sui dati copiati.
+- Un seeder nuovo con un elenco scritto a mano: **scelto**.
+
+**Decisione.** `DemoIngredientSeeder` ha un elenco fisso di 80 ingredienti: tutte le combinazioni di nome base e variante di `IngredientSeeder`, ognuna con un nome diverso. Ogni riga ha nome, unità e prezzo in centesimi per unità (D-011).
+- Le unità sono quelle di `IngredientSeeder`, tranne dove il prezzo al grammo sarebbe sotto il centesimo: lì ho messo il chilo. Solo la vaniglia resta al grammo.
+- Il seeder inserisce le righe con `Ingredient::create`, una per volta. Se la tabella `ingredients` non è vuota si ferma con un errore e non inserisce niente, quindi lanciato due volte non crea doppioni.
+- Gira anche in produzione, con `php artisan db:seed --class=DemoIngredientSeeder --force`.
+- Con 80 righe e 50 ingredienti per pagina (D-012) la demo ha due pagine: 50 e 30.
+
+**Da dove vengono i prezzi.** Sono indicativi e non sono un listino. Un elenco ufficiale completo non l'ho trovato: la rilevazione del Comune di Vicenza elenca i prodotti senza prezzi, il report dei mercati rionali di Potenza copre ortofrutta, carne e formaggi, e i listini all'ingrosso delle Camere di Commercio non hanno burro, latte, zucchero, miele o cacao. Il 10 dicembre 2026 ho controllato quello che potevo.
+- **Open Prices** (licenza ODbL), interrogata con l'API per i negozi italiani: farina, 8 prezzi, mediana 1,00 €/kg; burro, 1 prezzo, 12,95 €/kg; latte, 55 prezzi, mediana 1,45 €/l; cioccolato fondente, 11 prezzi, mediana 18,76 €/kg; miele, 1 prezzo, 12,38 €/kg; olio extra vergine, 9 prezzi, mediana 9,69 €/l. Per lo zucchero i 3 prezzi trovati vanno da 0,99 a 73,75 €/kg e non li ho usati. Non copio i dati: li ho solo guardati per scegliere i numeri, e la fonte è citata qui.
+- **Classifica dei burri del supermercato**, 30 ottobre 2026: 12 burri da 10,32 a 27,92 €/kg, mediana 15,50 (calcolata da me).
+- **Listino n. 15 della Camera di Commercio di Firenze**, 13-26 luglio 2026, prezzi all'ingrosso: farina «00» per pasticceria 0,55 €/kg, semola 0,50 €/kg, mandorle sgusciate della California 9,00-9,50 €/kg, pistacchi della California 12-14 €/kg.
+
+Ho messo: farina «00» 1,00 €/kg, burro 14,00 €/kg, cioccolato fondente 19,00 €/kg, miele millefiori 12,00 €/kg, olio extra vergine 9,00 €/l. Il latte è a 1,60 e 1,50 €/l. Il cioccolato al latte e bianco, il miele di acacia e i pistacchi sono stime che ho allineato a queste. Tutti gli altri prezzi sono stime mie.
+
+**Conseguenze.**
+- I prezzi della demo sono verosimili, non esatti, e il commento nel seeder lo dice.
+- L'elenco ripete i nomi di `IngredientSeeder`, ma non li legge: se cambio uno dei due, l'altro non si aggiorna.
+- Il seeder non si può rilanciare su una tabella piena. Per rifare i dati devo prima svuotarla.
+
+**Provato il 10 dicembre 2026.** `composer check` passa: stile e analisi statica senza errori, 58 test e 722 asserzioni, di cui 5 nuovi per questo seeder (tutte le righe inserite, nomi diversi, unità e prezzi validi, rifiuto con la tabella piena, esecuzione in produzione).
+
+**Non verificato.** Che il seeder giri sulla console dei comandi di Cloud: finora l'ho provato solo nei test. La data dei prezzi di Open Prices: il comando non la stampava. Se la categoria `en:milks` contiene solo latte vaccino. I prezzi di cioccolato al latte, cioccolato bianco, miele di acacia, pistacchi, vaniglia, cacao, gelatina e spezie: sono stime e non ho una fonte. Quanti prezzi italiani ha Open Prices oltre a questi, perché ho guardato solo sette categorie.
+
+**Rivalutare se.** Trovo un listino completo per quelle voci. La demo mostra un prezzo che a un lettore del settore sembra sbagliato. Cambia il modello degli ingredienti o l'unità di misura.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
@@ -400,3 +436,4 @@ Decisa il 10 dicembre 2026 (issue #160).
 | D-015 | 2026-11-26 | Paginatore dentro un nav con etichetta   | 1       |
 | D-016 | 2026-12-01 | Dove pubblicare: Laravel Cloud (Starter) | Deploy  |
 | D-017 | 2026-12-10 | Rilascio manuale con approvazione e API  | Deploy  |
+| D-018 | 2026-12-10 | Dati della demo: elenco scritto a mano   | Deploy  |
