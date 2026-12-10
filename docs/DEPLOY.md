@@ -130,6 +130,8 @@ La prima volta l'avevo lanciato per sbaglio sul mio computer, dove il database l
 
 D-019 aggiunge al backend due cose: la sola lettura (`API_READ_ONLY`) e un limite di 60 richieste al minuto per indirizzo. Il 10 dicembre 2026 le ho provate su Cloud, dall'esterno, dopo il deploy di `7038215`.
 
+L'indirizzo dell'API non si può nascondere: finisce nel codice del sito e in ogni richiesta del browser. Il server è protetto dalla sola lettura e dal limite di richieste, non dal fatto che l'indirizzo sia poco noto. Le regole CORS di Cloud, che lasciano passare solo l'origine del sito, non cambiano questo: le richieste fatte con `curl`, che non passano dal browser, hanno ricevuto risposta (200, 429 e 405) senza nessuna origine.
+
 **Limite di richieste.** Dal mio computer ho mandato 65 richieste di fila a `/api/v1/health`: 60 hanno ricevuto 200 e 5 hanno ricevuto 429. Ho ripetuto la prova una seconda volta, con lo stesso risultato. Durante la seconda, ho ricaricato la stessa pagina dal telefono, con il Wi-Fi spento e i dati mobili: ha continuato a mostrare la risposta normale. Ho guardato il contenuto della pagina, non il codice di stato.
 
 **Sola lettura.** Le richieste di scrittura avevano il corpo vuoto (`{}`) e `PUT` puntava all'id 1: con la protezione spenta falliscono la validazione e non scrivono niente.
@@ -153,7 +155,7 @@ Il frontend è pubblicato da `.github/workflows/pages.yml` (issue #180, PR #181)
 
 Ha tre job:
 1. **Controllo della CI:** i job `backend` e `frontend` devono essere riusciti su quel commit, come in `deploy.yml`.
-2. **Build:** `pnpm exec vite build --base=/orarium/`, perché il sito sta su `https://francesco-cassese.github.io/orarium/` e non sulla radice. L'indirizzo dell'API viene dal segreto `VITE_API_BASE_URL`. Il job si ferma se il segreto è vuoto o se `dist/index.html` non contiene `/orarium/assets/`.
+2. **Build:** `pnpm exec vite build --base=/orarium/`, perché il sito sta su `https://francesco-cassese.github.io/orarium/` e non sulla radice. L'indirizzo dell'API viene dal segreto `VITE_API_BASE_URL`, un valore pubblico che tengo solo fuori dai log: finisce nel codice del sito. Il job si ferma se il segreto è vuoto o se `dist/index.html` non contiene `/orarium/assets/`.
 3. **Pubblicazione:** `upload-pages-artifact` v5.0.0 e `deploy-pages` v5.0.1, fissate al commit. Ho confrontato i due commit con i tag su GitHub (`git ls-remote`) e coincidono. Alla fine un `curl` controlla che la pagina risponda.
 
 ### La prova del 10 dicembre 2026
