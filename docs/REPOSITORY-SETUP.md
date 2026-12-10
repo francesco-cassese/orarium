@@ -28,7 +28,7 @@ Il 2026-11-02 ho verificato che il blocco funziona: nella PR #48, un test fallit
 **Stato: attive.**
 - Le etichette di progetto (`type:*`, `area:*`, `size:*`, `blocked`, `needs-review`) sono elencate in [WORKFLOW.md](WORKFLOW.md#etichette-labels).
 - Restano le etichette predefinite di GitHub (`bug`, `enhancement`, `question`, ...). Il flusso di lavoro non le usa e possono essere eliminate.
-- Milestone: `L00 Foundations`, `L01 Ingredients`.
+- Milestone: `L00 Foundations`, `L01 Ingredients` e `Deploy`. L'ultimo raccoglie il lavoro di pubblicazione su Cloud (D-016, D-017), che non appartiene a un livello.
 
 ## Pagina del repository
 
@@ -37,3 +37,12 @@ Il 2026-11-02 ho verificato che il blocco funziona: nella PR #48, un test fallit
 - Argomenti (topics): `docker`, `github-actions`, `k6`, `laravel`, `mysql`, `performance`, `php`, `react`, `redis`, `vite`.
 - Immagine di anteprima: caricata il 2026-11-03 (1280×640 px, originale, solo testo e colori).
 - Il campo Website è vuoto: non c'è ancora un sito.
+
+## Ambiente `production` (rilascio)
+
+**Stato: attivo dal 2026-12-10.** Verificato dalle impostazioni di GitHub il 2026-12-10. Lo usa il workflow `deploy.yml` (D-017).
+- **Revisore richiesto:** io (`francesco-cassese`). «Prevent self-review» è spento, perché il progetto è gestito da una persona sola: l'approvazione è un controllo che faccio su me stesso.
+- **Bypass degli amministratori:** spento. GitHub lo lascia acceso per impostazione predefinita.
+- **Rami consentiti:** solo `main`. Nessun timer di attesa.
+- **Segreto:** `CLOUD_API_TOKEN`, il token dell'API di Cloud. Si chiama `github-actions-orarium-release`, ha i permessi `deployment.create` e `environment.view`, accede solo all'ambiente `production` di `orarium-api` e scade il 10 giugno 2027. L'ho copiato dal pannello di Cloud direttamente nel segreto.
+- **Variabili:** `CLOUD_ENVIRONMENT_ID` (l'identificatore dell'ambiente su Cloud) e `CLOUD_APP_URL` (l'indirizzo dell'app, per il controllo di `/up`). Non sono segreti, e l'indirizzo non è scritto in nessun file della repository.
