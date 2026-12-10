@@ -93,6 +93,7 @@ Il workflow non stampa mai una risposta intera dell'API: quella dell'ambiente co
 | 3 | Approvata. Il passaggio di avvio è fallito dopo 6 s con «HTTP 201», ma il deploy di `f9bec8f` era partito ed è diventato l'attivo. | L'API risponde 201, non 200 come credevo. Il token, l'identificatore dell'ambiente e i permessi erano giusti. L'errore era nel mio controllo e l'ho corretto (#165). |
 | 4 | Approvata. Riuscita in 1 min 1 s: avvio in 2 s, poi `build.running`, `deployment.running` e `deployment.succeeded` in circa 54 s, e `/up` a 200. Il deploy è quello di `31d2866`. | Tutti i passaggi funzionano: avvio, attesa dello stato, confronto del `commit_hash` e controllo finale. |
 | 5 | Approvata, dopo la PR #169. Riuscita in 59 s e `/up` a 200. Il deploy è quello di `dc9e0b4`. | È la prima corsa che pubblica una modifica vera al codice dell'app (Carbon 3.15.2). Anche `/api/v1/health` risponde 200. |
+| 6 | Approvata, dopo la PR #173. Tutti i passaggi riusciti; gh run view dà 2 min 42 s per il job deploy. Il deploy è quello di ec656b6. | Pubblica il seeder della demo. Non so perché sia durata più delle corse 4 e 5 (1 min 1 s e 59 s).
 
 Nel log della corsa 4 il dominio e l'identificatore dell'ambiente non compaiono in chiaro (0 occorrenze su 156 righe): `env` li stampa come `***`. Il log stampa l'identificatore del deploy, che non è un segreto.
 
@@ -102,6 +103,25 @@ Nel log della corsa 4 il dominio e l'identificatore dell'ambiente non compaiono 
 - Per il deploy hook la documentazione dice che, senza `commit_hash`, Cloud pubblica l'ultimo commit del ramo.
 - Il permesso `environment.view` basta per leggere lo stato di un deploy. Non ho mai letto la risposta dell'ambiente, quindi non so se mostrerebbe i valori delle variabili d'ambiente.
 - Con «Prevent self-review» spento, l'approvazione è un controllo che faccio io su me stesso.
+
+## Dati della demo
+
+Il database di produzione era vuoto. Per la demo ho usato `DemoIngredientSeeder` (D-018): 80 ingredienti scritti a mano, con prezzi indicativi.
+
+Il 10 dicembre 2026, dopo il deploy di `ec656b6` (corsa 6), ho lanciato dalla console dei comandi di Cloud:
+
+```
+php artisan db:seed --class=DemoIngredientSeeder --force
+```
+
+Il comando è finito in 595 ms, senza errori. Dall'esterno ho interrogato l'API: la prima pagina ha 50 righe, la seconda 30, e `total` è 80. Le prime tre righe sono farina 00 (100 centesimi al chilo), farina integrale (110) e farina manitoba (140).
+
+La prima volta l'avevo lanciato per sbaglio sul mio computer, dove il database locale era già pieno: il seeder si è fermato con l'errore previsto e non ha scritto niente.
+
+**Limiti.**
+- Ho letto dall'API solo le prime tre righe, non tutte e 80.
+- Il rifiuto su una tabella piena l'ho visto solo sul database locale, non su Cloud.
+- Il seeder non si può rilanciare su una tabella piena: per rifare i dati devo prima svuotarla.
 
 ## Avvio a freddo
 
@@ -115,3 +135,4 @@ Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due os
 - Perché l'app resta sveglia oltre il timeout.
 - Perché `/up` risponde più in fretta di `/api/v1/health` dall'esterno, mentre dall'interno dell'istanza le due rotte costano uguale.
 - La build fallita, il caso di `main` che avanza durante l'attesa e la risposta `202` del workflow di rilascio: non li ho provati.
+- Il rifiuto del seeder della demo su una tabella piena, su Cloud: l'ho visto solo sul database locale.
