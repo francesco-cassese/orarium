@@ -415,6 +415,42 @@ Ho messo: farina «00» 1,00 €/kg, burro 14,00 €/kg, cioccolato fondente 19,
 
 **Rivalutare se.** Trovo un listino completo per quelle voci. La demo mostra un prezzo che a un lettore del settore sembra sbagliato. Cambia il modello degli ingredienti o l'unità di misura.
 
+## D-019 — Protezione dagli abusi dell'API pubblica (deploy)
+
+Decisa il 10 dicembre 2026 (issue #176).
+
+**Contesto.** Prima di dare a qualcuno l'indirizzo della demo ho riletto il codice. `Route::apiResource('ingredients', ...)` espone anche creazione, modifica e cancellazione, senza autenticazione (che arriva con il Livello 2), e nessun limite di richieste: chi conosce l'indirizzo può aggiungere, cambiare o cancellare gli ingredienti, anche gli 80 della demo (D-018). Nel codice del frontend non c'è nessuna chiamata di scrittura: usa solo `GET`. In D-016 avevo già scritto che la protezione dagli abusi del piano Starter non basta per un link pubblico.
+
+**Cosa fa già Cloud.** Ho letto la documentazione di Cloud il 10 dicembre 2026.
+- DDoS e WAF (regole OWASP) sono attivi su ogni piano.
+- Il blocco dei percorsi (`/.env`, `/.git`, `/phpinfo.php` e simili) risponde 404 al bordo ed è sempre attivo sul dominio `laravel.cloud`: gli scanner non possono svegliare un ambiente a riposo.
+- Il limite di richieste al bordo (100 al minuto per IP) è indicato per i piani Growth e Business. Un articolo di Cloud dell'8 luglio 2026 dice invece che il limite predefinito è attivo su ogni piano: le due fonti non concordano e non l'ho provato.
+- HSTS è spento di default e si accende nel pannello. La documentazione dice che `X-Frame-Options` e `X-Content-Type-Options` sono impostati di default, ma nelle risposte che ho guardato il 2 dicembre non c'erano.
+- Under Attack Mode è un interruttore manuale che dura 24 ore.
+
+**Opzioni valutate.**
+- Aggiungere l'autenticazione ora: scartato. È il Livello 2, e una demo di sola lettura non ne ha bisogno.
+- Togliere le rotte di scrittura: scartato. L'API di scrittura è lavoro del Livello 1 e ha i suoi test.
+- Contare sul limite di richieste di Cloud: scartato. Non so se sul piano Starter sia attivo.
+- Passare a un piano più caro per avere il limite di Cloud: scartato, per il costo.
+- Un'impostazione che rende l'API di sola lettura e un limite di richieste dentro Laravel: **scelto**.
+
+**Decisione.**
+- L'impostazione `API_READ_ONLY` (spenta di default) è letta da `config/api.php`. Un middleware sul gruppo `v1` risponde 405, con l'intestazione `Allow: GET, HEAD`, a ogni richiesta che non sia `GET` o `HEAD`. Con l'impostazione spenta l'API si comporta come prima.
+- Un limitatore chiamato `api` consente 60 richieste al minuto per ogni indirizzo IP, ed è applicato con `throttle:api` al gruppo `v1`. Oltre il limite la risposta è 429. Il controllo `/up` è fuori dal gruppo e non è limitato.
+- Il limite di 60 l'ho scelto guardando il frontend: ogni ricerca parte dopo 300 ms di pausa (D-013), quindi un uso normale resta molto sotto.
+
+**Conseguenze.**
+- Finché non imposto `API_READ_ONLY=true` nelle variabili dell'ambiente di Cloud, le scritture restano aperte.
+- In produzione la cache è `database` (`CACHE_STORE=database`): il conteggio delle richieste usa quel database, con una scrittura per richiesta.
+- Con la sola lettura attiva, creare e modificare ingredienti dall'API non è possibile: finché non c'è l'autenticazione, questo vale anche per me.
+
+**Provato il 10 dicembre 2026.** `composer check` passa: stile e analisi statica senza errori, 64 test e 866 asserzioni, di cui 6 nuovi. Tre sulla sola lettura: le letture funzionano, le scritture ricevono 405 e non toccano il database, e senza l'impostazione le scritture funzionano. Tre sul limite: la sessantunesima richiesta dello stesso indirizzo riceve 429, un altro indirizzo ha il suo conteggio, e `/up` non è limitato.
+
+**Non verificato.** Se dietro il bordo di Cloud `$request->ip()` restituisce l'indirizzo del visitatore o quello del proxy: se fosse quello del proxy, il limite sarebbe condiviso da tutti i visitatori. Se Cloud applica un limite di richieste sul piano Starter. Quanto pesa sul database il conteggio delle richieste. Come si comporta il frontend con le risposte 405 e 429. Se 60 richieste al minuto bastano a chi usa la demo: è una stima dal frontend, non una misura. Il comportamento in produzione: finora ho provato solo i test.
+
+**Rivalutare se.** Un visitatore normale riceve 429. Arriva l'autenticazione del Livello 2: allora la sola lettura lascia il posto ai permessi. Il conteggio rallenta il database. Cambio piano di Cloud.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
@@ -437,3 +473,4 @@ Ho messo: farina «00» 1,00 €/kg, burro 14,00 €/kg, cioccolato fondente 19,
 | D-016 | 2026-12-01 | Dove pubblicare: Laravel Cloud (Starter) | Deploy  |
 | D-017 | 2026-12-10 | Rilascio manuale con approvazione e API  | Deploy  |
 | D-018 | 2026-12-10 | Dati della demo: elenco scritto a mano   | Deploy  |
+| D-019 | 2026-12-10 | Protezione dagli abusi dell'API pubblica | Deploy  |
