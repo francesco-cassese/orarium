@@ -46,3 +46,10 @@ Il 2026-11-02 ho verificato che il blocco funziona: nella PR #48, un test fallit
 - **Rami consentiti:** solo `main`. Nessun timer di attesa.
 - **Segreto:** `CLOUD_API_TOKEN`, il token dell'API di Cloud. Si chiama `github-actions-orarium-release`, ha i permessi `deployment.create` e `environment.view`, accede solo all'ambiente `production` di `orarium-api` e scade il 10 giugno 2027. L'ho copiato dal pannello di Cloud direttamente nel segreto.
 - **Altri due segreti:** `CLOUD_ENVIRONMENT_ID` (l'identificatore dell'ambiente su Cloud) e `CLOUD_APP_URL` (l'indirizzo dell'app, per il controllo di `/up`). Non sono credenziali, ma sono segreti e non variabili perché i log di una corsa stampano i valori di `env` e solo i segreti compaiono come `***`. L'indirizzo non è scritto in nessun file della repository.
+
+## Pubblicazione su GitHub Pages
+
+**Stato: attivo dal 2026-12-10.** Verificato dalle impostazioni di GitHub il 2026-12-10. Lo usa il workflow `pages.yml`.
+- **Sorgente di Pages:** GitHub Actions (Impostazioni, Pages, «Build and deployment»). Uso il dominio predefinito `francesco-cassese.github.io`, senza dominio personalizzato. «Enforce HTTPS» è acceso e, con il dominio predefinito, GitHub non lo lascia spegnere.
+- **Ambiente `github-pages`:** l'ha creato GitHub. Rami consentiti: solo `main` (1 ramo e 0 tag). Nessun revisore richiesto e nessun timer di attesa. Il bypass degli amministratori è acceso, come lo propone GitHub. Il workflow parte comunque solo a mano.
+- **Segreto:** `VITE_API_BASE_URL`, segreto del repository e non dell'ambiente, con l'indirizzo dell'API completo di `/api/v1`. Finisce nel codice pubblicato, quindi chiunque apra il sito lo può leggere. È un segreto perché i log di una corsa non lo mostrino, e non è scritto in nessun file della repository.
