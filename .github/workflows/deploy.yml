@@ -79,12 +79,22 @@ jobs:
             --header "Accept: application/json" \
             --header "Idempotency-Key: ${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             "${CLOUD_API}/environments/${CLOUD_ENVIRONMENT_ID}/deployments")
-          if [ "${code}" != "200" ]; then
-            echo "::error::The deployment was not started (HTTP ${code})."
+          case "${code}" in
+            200|201|202) ;;
+            *)
+              echo "::error::The deployment was not started (HTTP ${code})."
+              exit 1
+              ;;
+          esac
+          id=$(jq -r '.data.id // empty' "${RUNNER_TEMP}/start.json")
+          commit=$(jq -r '.data.attributes.commit_hash // empty' "${RUNNER_TEMP}/start.json")
+          if [ -z "${id}" ] || [ -z "${commit}" ]; then
+            # Solo i nomi dei campi, mai i valori: la risposta può contenere le variabili d'ambiente.
+            echo "Fields of data: $(jq -c '.data | keys' "${RUNNER_TEMP}/start.json" || true)"
+            echo "Fields of data.attributes: $(jq -c '.data.attributes | keys' "${RUNNER_TEMP}/start.json" || true)"
+            echo "::error::The answer has no deployment id or no commit hash (HTTP ${code})."
             exit 1
           fi
-          id=$(jq -r '.data.id' "${RUNNER_TEMP}/start.json")
-          commit=$(jq -r '.data.attributes.commit_hash' "${RUNNER_TEMP}/start.json")
           if [ "${commit}" != "${SHA}" ]; then
             echo "::error::Cloud is deploying ${commit}, not ${SHA}."
             exit 1
