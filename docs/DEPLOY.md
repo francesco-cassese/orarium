@@ -1,6 +1,6 @@
 # Pubblicazione su Laravel Cloud
 
-Come è pubblicato il backend di Orarium, cosa ho provato e cosa no. Lo stato è quello del 10 dicembre 2026, con `main` a `6a281ee`. La scelta di Cloud e le alternative sono in [DECISIONS.md](DECISIONS.md) (D-016); le misure di tempo sono in [PERFORMANCE.md](PERFORMANCE.md).
+Come è pubblicato il backend di Orarium, cosa ho provato e cosa no. Lo stato è quello del 10 dicembre 2026. La scelta di Cloud e le alternative sono in [DECISIONS.md](DECISIONS.md) (D-016), quelle sul rilascio in D-017; le misure di tempo sono in [PERFORMANCE.md](PERFORMANCE.md).
 
 Il backend è online e non ha un link pubblico. Il dominio dell'app non è scritto in questo repository.
 
@@ -12,7 +12,7 @@ Nessun segreto in questo file. Dove un valore è un segreto scrivo solo il nome.
 - **Versioni:** PHP 8.4.28 e Laravel 13.44.1. Ho scelto PHP 8.4 perché è la versione su cui gira la CI.
 - **Database:** Laravel MySQL 8.4, Flex 512 MiB, 5 GiB, backup giornalieri con retention di 7 giorni. Il ridimensionamento automatico e l'endpoint pubblico sono spenti. Le credenziali le inietta Cloud: non le ho mai copiate.
 - **Variabili d'ambiente personalizzate:** `APP_KEY` (generata in locale, mai nel repository), `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_DRIVER=database`, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `CORS_ALLOWED_ORIGINS` (solo l'origine del frontend).
-- **Deploy:** push to deploy spento, deploy hook spento, accesso al repository in sola lettura. Il deploy parte dal pulsante **Deploy** della dashboard e pubblica l'ultimo commit di `main`.
+- **Deploy:** push to deploy spento, deploy hook spento, accesso al repository in sola lettura. Il deploy parte dal pulsante **Deploy** della dashboard, che pubblica l'ultimo commit di `main`, oppure dal workflow descritto in «Rilascio con GitHub Actions».
 - **Comandi:** quelli predefiniti di Cloud. Di build: `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`. Di deploy: `php artisan migrate --force`. `php artisan optimize` non l'ho aggiunto: la baseline su Cloud è misurata con i comandi predefiniti, senza `optimize` ([PERFORMANCE.md](PERFORMANCE.md)).
 - **Controlli di salute:** `/up` per l'avvio e per la disponibilità; il controllo di vita è quello predefinito.
 - **Spesa:** limite di 10 $ al mese con «Stop compute at the limit».
@@ -69,7 +69,27 @@ Nella pagina di ogni deploy il menu del pulsante **Redeploy** ha due voci: «Red
 - Il rollback non annulla le migrazioni: i comandi di deploy eseguono solo `migrate --force`, che va avanti. Tra i due commit non c'erano migrazioni, quindi questo caso non l'ho messo alla prova.
 - Non ho provato il ripristino delle variabili d'ambiente: tra i due deploy non le avevo cambiate.
 - Una sola prova, tra due commit quasi uguali.
-- La pagina della documentazione che ho letto (una copia del 26 ottobre) non descrive la funzione «Roll back». L'ho trovata nell'interfaccia, quindi il comportamento che scrivo qui è quello che ho osservato e che dice la finestra di conferma.
+- Una copia della documentazione del 26 ottobre non descriveva «Roll back», e l'ho trovato nell'interfaccia. La pagina sui deploy che ho letto il 10 dicembre lo descrive, e coincide con quello che ho osservato: riusa l'immagine già costruita, ripristina le variabili d'ambiente e i segreti, rifà girare i comandi di deploy. Dice anche che Cloud tiene un solo bersaglio di rollback per ambiente, cioè il deploy riuscito che era attivo prima dell'attuale, e che l'API non supporta né il rollback né l'annullamento dei deploy.
+
+## Rilascio con GitHub Actions
+
+Il file `.github/workflows/deploy.yml` avvia un deploy con l'API di Cloud. Parte solo a mano, da `main` (D-017). Non l'ho avviato su Cloud: qui descrivo cosa fa il file, non cosa ha prodotto.
+
+1. **Controllo della CI**, senza segreti: i job `backend` e `frontend` devono essere riusciti sul commit del run.
+2. **Approvazione:** il job di rilascio usa l'ambiente `production` e aspetta la mia approvazione. Le impostazioni dell'ambiente sono in [REPOSITORY-SETUP.md](REPOSITORY-SETUP.md).
+3. **Controllo di `main`:** se `main` è avanzato dopo l'avvio del run, il job si ferma, perché l'API non permette di scegliere il commit.
+4. **Avvio:** `POST /environments/{environment}/deployments` con un `Idempotency-Key`. Il job si ferma se la risposta non è 200 o se il `commit_hash` non è quello del run.
+5. **Attesa:** legge lo stato con `GET /deployments/{deployment}` ogni 10 secondi, fino a 10 minuti. Riesce con `deployment.succeeded`. Si ferma con `build.failed`, `deployment.failed`, `failed` o `cancelled`, e stampa il `failure_reason` (fino a 3000 caratteri).
+6. **Controllo finale:** `/up` deve rispondere 200, con cinque tentativi a 5 secondi l'uno dall'altro.
+
+Il workflow non stampa mai una risposta intera dell'API: quella dell'ambiente contiene le variabili d'ambiente con i loro valori.
+
+**Limiti.**
+- Non l'ho avviato su Cloud: non so se l'API risponde come dice la documentazione, e non ho provato né l'approvazione né i casi di errore.
+- Per il deploy hook la documentazione dice che, senza `commit_hash`, Cloud pubblica l'ultimo commit del ramo. Per l'API di avvio non dice quale commit pubblica.
+- Se l'API risponde `202` (deploy in coda mentre le risorse si preparano), il workflow lo tratta come un errore.
+- Non so se il permesso `environment.view`, che serve a leggere lo stato, permette di leggere anche i valori delle variabili d'ambiente.
+- Con «Prevent self-review» spento, l'approvazione è un controllo che faccio io su me stesso.
 
 ## Avvio a freddo
 
@@ -82,3 +102,4 @@ Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due os
 - Se OPcache è attiva nel server web di Cloud: risulta caricata nella riga di comando.
 - Perché l'app resta sveglia oltre il timeout.
 - Perché `/up` risponde più in fretta di `/api/v1/health` dall'esterno, mentre dall'interno dell'istanza le due rotte costano uguale.
+- Se il workflow di rilascio completa un deploy su Cloud: non l'ho avviato.
