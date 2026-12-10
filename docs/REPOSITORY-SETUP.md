@@ -45,4 +45,4 @@ Il 2026-11-02 ho verificato che il blocco funziona: nella PR #48, un test fallit
 - **Bypass degli amministratori:** spento. GitHub lo lascia acceso per impostazione predefinita.
 - **Rami consentiti:** solo `main`. Nessun timer di attesa.
 - **Segreto:** `CLOUD_API_TOKEN`, il token dell'API di Cloud. Si chiama `github-actions-orarium-release`, ha i permessi `deployment.create` e `environment.view`, accede solo all'ambiente `production` di `orarium-api` e scade il 10 giugno 2027. L'ho copiato dal pannello di Cloud direttamente nel segreto.
-- **Variabili:** `CLOUD_ENVIRONMENT_ID` (l'identificatore dell'ambiente su Cloud) e `CLOUD_APP_URL` (l'indirizzo dell'app, per il controllo di `/up`). Non sono segreti, e l'indirizzo non è scritto in nessun file della repository.
+- **Altri due segreti:** `CLOUD_ENVIRONMENT_ID` (l'identificatore dell'ambiente su Cloud) e `CLOUD_APP_URL` (l'indirizzo dell'app, per il controllo di `/up`). Non sono credenziali, ma sono segreti e non variabili perché i log di una corsa stampano i valori di `env` e solo i segreti compaiono come `***`. L'indirizzo non è scritto in nessun file della repository.
