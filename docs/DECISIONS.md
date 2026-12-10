@@ -349,6 +349,34 @@ Decisa il 1 dicembre 2026, registrata il 10 dicembre 2026 (issue #152), dopo il 
 
 **Rivalutare se.** Il consumo reale supera il limite di 10 $ o i crediti inclusi. La protezione dagli abusi del piano Starter non basta per un link pubblico. Il Livello 2 richiede un dominio proprio (i cookie di sessione dell'autenticazione chiedono lo stesso dominio principale per frontend e backend). Il risveglio dopo una pausa è troppo lento per chi apre il link.
 
+## D-017 — Rilascio: avvio manuale, approvazione e API di Cloud (deploy)
+
+Decisa il 10 dicembre 2026 (issue #160).
+
+**Contesto.** Su Cloud il deploy parte dal pulsante Deploy del pannello (D-016): nessuna approvazione e nessun controllo dopo. Voglio un rilascio che controlli la CI, mi chieda l'approvazione e verifichi `/up`.
+
+**Opzioni valutate.** Ho letto la documentazione di Cloud e di GitHub il 9 e il 10 dicembre 2026.
+- Push to deploy di Cloud: scartato. Pubblica a ogni merge su `main`, senza approvazione e senza controlli miei. In D-016 l'ho lasciato spento.
+- Deploy hook di Cloud: scartato. Accetta `commit_hash`, quindi potrebbe pubblicare proprio il commit del run, ma la richiesta non restituisce lo stato e per aspettare l'esito dovrei cercare il deploy nell'elenco. Il suo indirizzo è una credenziale che avvia deploy, e la documentazione dice solo che si può rigenerare: non ha permessi né scadenza che io possa impostare, mentre il token dell'API sì.
+- Avvio a ogni merge su `main`, con approvazione: scartato. Anche un merge di sola documentazione mi chiederebbe un'approvazione.
+- API di Cloud, avviata da un workflow manuale: **scelto**.
+
+**Decisione.** Il workflow `deploy.yml` parte a mano (`workflow_dispatch`) da `main`.
+- Il primo job, senza segreti, controlla che i job `backend` e `frontend` siano riusciti sul commit.
+- Il job di rilascio usa l'ambiente GitHub `production`: il revisore sono io, il bypass degli amministratori è spento, e può partire solo da `main`. «Prevent self-review» è spento, perché il progetto è gestito da una persona sola.
+- Il job controlla che `main` non sia avanzato dopo l'avvio, avvia il deploy con `POST /environments/{environment}/deployments` e un `Idempotency-Key`, e confronta il `commit_hash` della risposta con il commit del run. Poi legge lo stato con `GET /deployments/{deployment}` ogni 10 secondi, fino a 10 minuti, e controlla che `/up` risponda 200.
+- Il token di Cloud è un segreto dell'ambiente: permessi `deployment.create` e `environment.view`, accesso solo all'ambiente `production` di `orarium-api`, scadenza il 10 giugno 2027. L'identificatore dell'ambiente e l'indirizzo dell'app sono variabili dell'ambiente.
+- Il workflow non stampa mai una risposta dell'API: la risposta dell'ambiente include le variabili d'ambiente con i loro valori.
+
+**Conseguenze.**
+- L'API di avvio non ha parametri per scegliere il commit, e la pagina non dice quale prenda. Per questo il job controlla che `main` non sia cambiato e confronta il `commit_hash`.
+- Con «Prevent self-review» spento, l'approvazione è un controllo che faccio io su me stesso, non la revisione di un'altra persona.
+- Il token scade il 10 giugno 2027.
+
+**Non verificato.** Che il workflow completi un deploy su Cloud: non l'ho avviato. Se `environment.view` permette di leggere i valori delle variabili d'ambiente: la documentazione non lo dice. Se il primo job legge i controlli con il solo permesso `contents: read`. Quale commit pubblica l'API: per il deploy hook la documentazione dice l'ultimo commit del ramo, per l'API non dice niente. Se l'identificatore copiato con «Copy ID» è quello dell'ambiente. Come risponde l'API quando restituisce `202`.
+
+**Rivalutare se.** Il deploy fallisce per un motivo che i controlli del workflow non vedono. Lavoro con altre persone: in quel caso accendo «Prevent self-review». Il token viene compromesso: lo revoco e ne creo un altro.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
@@ -369,3 +397,4 @@ Decisa il 1 dicembre 2026, registrata il 10 dicembre 2026 (issue #152), dopo il 
 | D-014 | 2026-11-25 | Dependabot e politica delle versioni     | 1       |
 | D-015 | 2026-11-26 | Paginatore dentro un nav con etichetta   | 1       |
 | D-016 | 2026-12-01 | Dove pubblicare: Laravel Cloud (Starter) | Deploy  |
+| D-017 | 2026-12-10 | Rilascio manuale con approvazione e API  | Deploy  |
