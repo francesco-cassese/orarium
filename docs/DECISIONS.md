@@ -417,7 +417,7 @@ Ho messo: farina «00» 1,00 €/kg, burro 14,00 €/kg, cioccolato fondente 19,
 
 ## D-019 — Protezione dagli abusi dell'API pubblica (deploy)
 
-Decisa il 10 dicembre 2026 (issue #176).
+Decisa il 10 dicembre 2026 (issue #176) e messa in produzione lo stesso giorno.
 
 **Contesto.** Prima di dare a qualcuno l'indirizzo della demo ho riletto il codice. `Route::apiResource('ingredients', ...)` espone anche creazione, modifica e cancellazione, senza autenticazione (che arriva con il Livello 2), e nessun limite di richieste: chi conosce l'indirizzo può aggiungere, cambiare o cancellare gli ingredienti, anche gli 80 della demo (D-018). Nel codice del frontend non c'è nessuna chiamata di scrittura: usa solo `GET`. In D-016 avevo già scritto che la protezione dagli abusi del piano Starter non basta per un link pubblico.
 
@@ -441,13 +441,15 @@ Decisa il 10 dicembre 2026 (issue #176).
 - Il limite di 60 l'ho scelto guardando il frontend: ogni ricerca parte dopo 300 ms di pausa (D-013), quindi un uso normale resta molto sotto.
 
 **Conseguenze.**
-- Finché non imposto `API_READ_ONLY=true` nelle variabili dell'ambiente di Cloud, le scritture restano aperte.
+- `API_READ_ONLY=true` è impostata nell'ambiente `production` di Cloud dalla corsa 9 del workflow di rilascio, e le scritture ricevono 405. Se la variabile viene tolta, le scritture tornano aperte al rilascio successivo.
 - In produzione la cache è `database` (`CACHE_STORE=database`): il conteggio delle richieste usa quel database, con una scrittura per richiesta.
 - Con la sola lettura attiva, creare e modificare ingredienti dall'API non è possibile: finché non c'è l'autenticazione, questo vale anche per me.
 
 **Provato il 10 dicembre 2026.** `composer check` passa: stile e analisi statica senza errori, 64 test e 866 asserzioni, di cui 6 nuovi. Tre sulla sola lettura: le letture funzionano, le scritture ricevono 405 e non toccano il database, e senza l'impostazione le scritture funzionano. Tre sul limite: la sessantunesima richiesta dello stesso indirizzo riceve 429, un altro indirizzo ha il suo conteggio, e `/up` non è limitato.
 
-**Non verificato.** Se dietro il bordo di Cloud `$request->ip()` restituisce l'indirizzo del visitatore o quello del proxy: se fosse quello del proxy, il limite sarebbe condiviso da tutti i visitatori. Se Cloud applica un limite di richieste sul piano Starter. Quanto pesa sul database il conteggio delle richieste. Come si comporta il frontend con le risposte 405 e 429. Se 60 richieste al minuto bastano a chi usa la demo: è una stima dal frontend, non una misura. Il comportamento in produzione: finora ho provato solo i test.
+**Provato su Cloud il 10 dicembre 2026.** Dopo il deploy di `7038215`, 65 richieste di fila a `/api/v1/health` dal mio computer hanno ricevuto 60 risposte 200 e 5 risposte 429, in due prove. Con `API_READ_ONLY=true` salvata e un nuovo rilascio, `POST` e `PUT` con corpo vuoto ricevono 405 con `Allow: GET, HEAD` e `GET` riceve 200. Prima di salvare la variabile ricevevano 422. I dettagli sono in [DEPLOY.md](DEPLOY.md).
+
+**Non verificato.** Se dietro il bordo di Cloud `$request->ip()` restituisce l'indirizzo del visitatore o quello del proxy: se fosse quello del proxy, il limite sarebbe condiviso da tutti i visitatori. Il telefono con i dati mobili non era bloccato mentre il mio computer lo era, ma può aver raggiunto un altro nodo di Cloud, quindi la prova non lo dimostra, e la documentazione di Cloud che ho letto non dice cosa restituisce `$request->ip()`. Se Cloud applica un limite di richieste sul piano Starter. Quanto pesa sul database il conteggio delle richieste. Come si comporta il frontend con le risposte 405 e 429. Se 60 richieste al minuto bastano a chi usa la demo: è una stima dal frontend, non una misura. `PATCH` e `DELETE` con la sola lettura attiva: su Cloud non li ho provati.
 
 **Rivalutare se.** Un visitatore normale riceve 429. Arriva l'autenticazione del Livello 2: allora la sola lettura lascia il posto ai permessi. Il conteggio rallenta il database. Cambio piano di Cloud.
 
