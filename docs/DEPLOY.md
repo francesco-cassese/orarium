@@ -93,7 +93,10 @@ Il workflow non stampa mai una risposta intera dell'API: quella dell'ambiente co
 | 3 | Approvata. Il passaggio di avvio è fallito dopo 6 s con «HTTP 201», ma il deploy di `f9bec8f` era partito ed è diventato l'attivo. | L'API risponde 201, non 200 come credevo. Il token, l'identificatore dell'ambiente e i permessi erano giusti. L'errore era nel mio controllo e l'ho corretto (#165). |
 | 4 | Approvata. Riuscita in 1 min 1 s: avvio in 2 s, poi `build.running`, `deployment.running` e `deployment.succeeded` in circa 54 s, e `/up` a 200. Il deploy è quello di `31d2866`. | Tutti i passaggi funzionano: avvio, attesa dello stato, confronto del `commit_hash` e controllo finale. |
 | 5 | Approvata, dopo la PR #169. Riuscita in 59 s e `/up` a 200. Il deploy è quello di `dc9e0b4`. | È la prima corsa che pubblica una modifica vera al codice dell'app (Carbon 3.15.2). Anche `/api/v1/health` risponde 200. |
-| 6 | Approvata, dopo la PR #173. Tutti i passaggi riusciti; gh run view dà 2 min 42 s per il job deploy. Il deploy è quello di ec656b6. | Pubblica il seeder della demo. Non so perché sia durata più delle corse 4 e 5 (1 min 1 s e 59 s).
+| 6 | Approvata, dopo la PR #173. Tutti i passaggi riusciti; `gh run view` dà 2 min 42 s per il job `deploy`. Il deploy è quello di `ec656b6`. | Pubblica il seeder della demo. Non so perché sia durata più delle corse 4 e 5 (1 min 1 s e 59 s). |
+| 7 | Approvata, dopo la PR #177. Tutti i passaggi riusciti, con il job `deploy` in 1 min 11 s. Il deploy è quello di `7038215`. | Pubblica la sola lettura e il limite di richieste (D-019). La variabile `API_READ_ONLY` non era ancora impostata. |
+| 8 | Approvata. Riuscita, stesso commit `7038215`. Avevo lanciato il rilascio credendo di aver salvato `API_READ_ONLY=true` tra le variabili di Cloud, ma non l'avevo salvata. | Dopo questa corsa `POST` e `PUT` con corpo vuoto rispondevano 422 e non 405: la protezione non era attiva. Un rilascio senza la variabile salvata non cambia niente, e la prova dall'esterno se ne accorge. |
+| 9 | Approvata, dopo aver salvato `API_READ_ONLY=true`. Riuscita, stesso commit `7038215`. | Dopo questa corsa `POST` e `PUT` rispondono 405, con `Allow: GET, HEAD`, e `GET` risponde 200. La variabile ha effetto dal rilascio successivo al salvataggio, come dice la documentazione di Cloud. |
 
 Nel log della corsa 4 il dominio e l'identificatore dell'ambiente non compaiono in chiaro (0 occorrenze su 156 righe): `env` li stampa come `***`. Il log stampa l'identificatore del deploy, che non è un segreto.
 
@@ -123,6 +126,27 @@ La prima volta l'avevo lanciato per sbaglio sul mio computer, dove il database l
 - Il rifiuto su una tabella piena l'ho visto solo sul database locale, non su Cloud.
 - Il seeder non si può rilanciare su una tabella piena: per rifare i dati devo prima svuotarla.
 
+## Protezione dagli abusi
+
+D-019 aggiunge al backend due cose: la sola lettura (`API_READ_ONLY`) e un limite di 60 richieste al minuto per indirizzo. Il 10 dicembre 2026 le ho provate su Cloud, dall'esterno, dopo il deploy di `7038215`.
+
+**Limite di richieste.** Dal mio computer ho mandato 65 richieste di fila a `/api/v1/health`: 60 hanno ricevuto 200 e 5 hanno ricevuto 429. Ho ripetuto la prova una seconda volta, con lo stesso risultato. Durante la seconda, ho ricaricato la stessa pagina dal telefono, con il Wi-Fi spento e i dati mobili: ha continuato a mostrare la risposta normale. Ho guardato il contenuto della pagina, non il codice di stato.
+
+**Sola lettura.** Le richieste di scrittura avevano il corpo vuoto (`{}`) e `PUT` puntava all'id 1: con la protezione spenta falliscono la validazione e non scrivono niente.
+
+| Momento | `GET` | `POST` | `PUT` |
+|---|---|---|---|
+| Dopo la corsa 8, variabile non salvata | 200 | 422 | 422 |
+| Dopo la corsa 9, variabile salvata | 200 | 405 | 405 |
+
+Dopo la corsa 9 la risposta alla scrittura ha anche l'intestazione `Allow: GET, HEAD`. Per stampare le intestazioni ho tenuto solo le righe `HTTP` e `allow`, così i cookie non compaiono.
+
+**Limiti.**
+- Il limite conta per l'indirizzo che Laravel vede. Non so se dietro il bordo di Cloud sia quello del visitatore o quello del proxy. Il telefono non era bloccato mentre il mio computer lo era, ma può aver raggiunto un altro nodo di Cloud, quindi la prova è compatibile con il visitatore e non lo dimostra. La documentazione di Cloud che ho letto non dice cosa restituisce `$request->ip()`.
+- Ho provato su Cloud solo `GET`, `POST` e `PUT`. Il codice rifiuta ogni metodo diverso da `GET` e `HEAD`, ma `PATCH` e `DELETE` non li ho visti rispondere.
+- Non ho guardato il carico sul database né il comportamento del frontend con le risposte 405 e 429.
+- Se `API_READ_ONLY` viene tolta dalle variabili, le scritture tornano aperte al rilascio successivo.
+
 ## Avvio a freddo
 
 Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due osservazioni l'attesa dell'app dopo la connessione sicura è stata di 485 e 665 ms, contro circa 61 ms a caldo. Metodo, condizioni e limiti sono in [PERFORMANCE.md](PERFORMANCE.md). L'app è rimasta sveglia più dei 5 minuti impostati più di una volta, e non ho capito perché.
@@ -130,6 +154,8 @@ Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due os
 ## Cosa non ho verificato
 
 - Se Cloud applica un limite di richieste per IP sul piano Starter: non l'ho provato.
+- Quale indirizzo vede Laravel dietro il bordo di Cloud, quello del visitatore o quello del proxy: la prova con il telefono è compatibile con il visitatore, ma non lo dimostra.
+- `PATCH` e `DELETE` con la sola lettura attiva: non li ho provati su Cloud.
 - Se i 5 $ fissi del piano contano nel limite di spesa di 10 $, e quanto consumo reale produce il progetto.
 - Se OPcache è attiva nel server web di Cloud: risulta caricata nella riga di comando.
 - Perché l'app resta sveglia oltre il timeout.
