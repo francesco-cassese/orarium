@@ -46,8 +46,10 @@ jobs:
     environment: production
     env:
       CLOUD_API: https://cloud.laravel.com/api
-      CLOUD_ENVIRONMENT_ID: ${{ vars.CLOUD_ENVIRONMENT_ID }}
-      CLOUD_APP_URL: ${{ vars.CLOUD_APP_URL }}
+      # Segreti e non variabili: GitHub scrive nel log i valori di env, ma dei segreti
+      # mostra solo ***.
+      CLOUD_ENVIRONMENT_ID: ${{ secrets.CLOUD_ENVIRONMENT_ID }}
+      CLOUD_APP_URL: ${{ secrets.CLOUD_APP_URL }}
     steps:
       - name: Check that main has not moved since the run started
         env:
