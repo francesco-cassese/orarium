@@ -1,0 +1,146 @@
+name: Deploy
+
+# Avvio solo a mano e solo da main. Il job di rilascio aspetta l'approvazione
+# dell'ambiente "production" prima di leggere il token (docs/DEPLOY.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check that CI succeeded on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # I nomi sono quelli dei job di backend.yml e frontend.yml.
+          for name in backend frontend; do
+            ok=$(gh api "repos/${REPO}/commits/${SHA}/check-runs?check_name=${name}" \
+              --jq '[.check_runs[] | select(.status == "completed" and .conclusion == "success")] | length')
+            if [ "${ok}" -lt 1 ]; then
+              echo "::error::The ${name} check has not succeeded on ${SHA}."
+              exit 1
+            fi
+            echo "The ${name} check succeeded."
+          done
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      CLOUD_API: https://cloud.laravel.com/api
+      CLOUD_ENVIRONMENT_ID: ${{ vars.CLOUD_ENVIRONMENT_ID }}
+      CLOUD_APP_URL: ${{ vars.CLOUD_APP_URL }}
+    steps:
+      - name: Check that main has not moved since the run started
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # L'API non permette di scegliere il commit: se main è avanzato
+          # durante l'attesa dell'approvazione, il deploy non sarebbe quello approvato.
+          current=$(git ls-remote "https://github.com/${REPO}.git" refs/heads/main | cut -f1)
+          if [ "${current}" != "${SHA}" ]; then
+            echo "::error::main moved to ${current} after this run started. Start the workflow again."
+            exit 1
+          fi
+
+      - name: Start the deployment
+        id: start
+        env:
+          CLOUD_API_TOKEN: ${{ secrets.CLOUD_API_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          # Le risposte dell'API non si stampano mai: possono contenere le variabili
+          # d'ambiente. Si leggono solo i campi che servono.
+          code=$(curl --silent --show-error --max-time 60 \
+            --output "${RUNNER_TEMP}/start.json" --write-out '%{http_code}' \
+            --request POST \
+            --header "Authorization: Bearer ${CLOUD_API_TOKEN}" \
+            --header "Accept: application/json" \
+            --header "Idempotency-Key: ${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            "${CLOUD_API}/environments/${CLOUD_ENVIRONMENT_ID}/deployments")
+          if [ "${code}" != "200" ]; then
+            echo "::error::The deployment was not started (HTTP ${code})."
+            exit 1
+          fi
+          id=$(jq -r '.data.id' "${RUNNER_TEMP}/start.json")
+          commit=$(jq -r '.data.attributes.commit_hash' "${RUNNER_TEMP}/start.json")
+          if [ "${commit}" != "${SHA}" ]; then
+            echo "::error::Cloud is deploying ${commit}, not ${SHA}."
+            exit 1
+          fi
+          echo "id=${id}" >> "${GITHUB_OUTPUT}"
+          echo "Deployment ${id} started for ${commit}."
+
+      - name: Wait for the deployment
+        env:
+          CLOUD_API_TOKEN: ${{ secrets.CLOUD_API_TOKEN }}
+          DEPLOYMENT_ID: ${{ steps.start.outputs.id }}
+        run: |
+          for attempt in $(seq 1 60); do
+            sleep 10
+            code=$(curl --silent --show-error --max-time 30 \
+              --output "${RUNNER_TEMP}/status.json" --write-out '%{http_code}' \
+              --header "Authorization: Bearer ${CLOUD_API_TOKEN}" \
+              --header "Accept: application/json" \
+              "${CLOUD_API}/deployments/${DEPLOYMENT_ID}")
+            if [ "${code}" != "200" ]; then
+              echo "Status check answered HTTP ${code}, trying again."
+              continue
+            fi
+            status=$(jq -r '.data.attributes.status' "${RUNNER_TEMP}/status.json")
+            echo "Status: ${status}"
+            case "${status}" in
+              deployment.succeeded)
+                exit 0
+                ;;
+              build.failed | deployment.failed | failed | cancelled)
+                echo "::error::The deployment ended with status ${status}."
+                reason=$(jq -r '.data.attributes.failure_reason // "no reason given"' "${RUNNER_TEMP}/status.json" | head -c 3000)
+                echo "::group::Reason given by Cloud"
+                echo "${reason}"
+                echo "::endgroup::"
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::The deployment did not finish within 10 minutes."
+          exit 1
+
+      - name: Check /up
+        run: |
+          # Dopo il deploy l'app può essere appena sveglia: qualche tentativo.
+          for attempt in 1 2 3 4 5; do
+            code=$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' "${CLOUD_APP_URL}/up" || true)
+            echo "/up answered ${code} (attempt ${attempt})."
+            if [ "${code}" = "200" ]; then
+              {
+                echo "### Deploy"
+                echo "- Commit: \`${GITHUB_SHA}\`"
+                echo "- Cloud status: deployment.succeeded"
+                echo "- /up: 200"
+              } >> "${GITHUB_STEP_SUMMARY}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::/up did not answer 200."
+          exit 1
