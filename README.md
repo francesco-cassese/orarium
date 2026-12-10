@@ -8,6 +8,12 @@ Pianificazione di produzione e scorte per laboratori alimentari.
 Orarium aiuta un laboratorio a organizzare il lavoro e a tenere sotto controllo il magazzino:
 dagli ordini dei clienti al piano di produzione, e dalle scorte alla tracciabilità dei lotti.
 
+## Demo online
+
+**[francesco-cassese.github.io/orarium](https://francesco-cassese.github.io/orarium/)**: l'elenco degli ingredienti con ricerca e paginazione, su 80 ingredienti inventati con prezzi indicativi. Il frontend è su GitHub Pages e l'API su Laravel Cloud, in sola lettura e con un limite di 60 richieste al minuto. Quando nessuno la usa per 5 minuti l'API va a riposo, quindi la prima richiesta può essere più lenta ([misure](docs/DEPLOY.md#avvio-a-freddo)). Come è pubblicata e cosa ho provato: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+![L'elenco degli ingredienti con la ricerca «farina»: tre risultati con unità e prezzo.](docs/images/demo/ricerca-farina.png)
+
 ## In breve
 
 Orarium è un progetto di studio: lo costruisco un livello alla volta e misuro ogni miglioramento. Risultati del Livello 1, l'elenco degli ingredienti con 20.000 righe di prova:
@@ -47,6 +53,7 @@ La storia del progetto è nella cronologia dei commit, nelle issue e nelle pull 
 - [Documento del Livello 1](docs/levels/01-ingredienti.md): cosa ho fatto, la mappa dei test, cosa ho imparato e i limiti.
 - [Decisioni tecniche](docs/DECISIONS.md): perché ogni scelta, con le alternative scartate.
 - [Misure di partenza](docs/PERFORMANCE.md): metodo e risultati ripetibili.
+- [Pubblicazione online](docs/DEPLOY.md): come il backend e il frontend arrivano online, con le prove e i loro limiti.
 - [Pull request chiuse](https://github.com/francesco-cassese/orarium/pulls?q=is%3Apr+is%3Aclosed): il processo di lavoro, una modifica alla volta.
 
 ## Stack previsto
@@ -59,6 +66,7 @@ Strumenti scelti per il progetto. Non tutti sono ancora installati.
 - **Qualità**: Pest, Pint, Larastan, ESLint, Prettier, Vitest
 - **Misure**: k6
 - **Integrazione continua**: GitHub Actions
+- **Pubblicazione**: backend su Laravel Cloud, frontend su GitHub Pages
 
 ## Struttura del repository
 
