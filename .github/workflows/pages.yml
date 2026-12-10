@@ -1,0 +1,94 @@
+name: Pages
+
+# Avvio solo a mano e solo da main, come il rilascio del backend (D-017).
+# Pubblica il frontend su GitHub Pages (docs/DEPLOY.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check that CI succeeded on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # I nomi sono quelli dei job di backend.yml e frontend.yml.
+          for name in backend frontend; do
+            ok=$(gh api "repos/${REPO}/commits/${SHA}/check-runs?check_name=${name}" \
+              --jq '[.check_runs[] | select(.status == "completed" and .conclusion == "success")] | length')
+            if [ "${ok}" -lt 1 ]; then
+              echo "::error::The ${name} check has not succeeded on ${SHA}."
+              exit 1
+            fi
+            echo "The ${name} check succeeded."
+          done
+
+  build:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          working-directory: frontend
+          runtime: node@22
+          cache: true
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        env:
+          # Segreto del repository: l'indirizzo dell'API finisce nel codice
+          # pubblicato, ma non voglio vederlo scritto nel log.
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          if [ -z "${VITE_API_BASE_URL}" ]; then
+            echo "::error::The VITE_API_BASE_URL secret is empty."
+            exit 1
+          fi
+          # Il sito è su /orarium/, non sulla radice: la base vale solo per questa build.
+          pnpm exec vite build --base=/orarium/
+      - name: Check that the build uses the right base path
+        run: grep -q '/orarium/assets/' dist/index.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Check the published page
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --output /dev/null "${PAGE_URL}"
