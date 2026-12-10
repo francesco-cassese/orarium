@@ -8,6 +8,6 @@
 | [REPOSITORY-SETUP.md](REPOSITORY-SETUP.md) | Impostazioni da applicare una sola volta su GitHub |
 | [PERFORMANCE.md](PERFORMANCE.md) | Baseline del backend (Livello 0), dell'endpoint dell'elenco ingredienti (Livello 1) e misure dopo la paginazione: ambiente, metodo, risultati e limiti delle misure |
 | [FRONTEND-PERF.md](FRONTEND-PERF.md) | Baseline del frontend (Livello 0: peso del bundle) e misure della pagina dell'elenco (Livello 1): baseline, paginatore e attesa prima della ricerca, con ambiente, metodo, risultati e limiti |
-| [DEPLOY.md](DEPLOY.md) | Come è pubblicato il backend su Laravel Cloud: configurazione, controlli del primo deploy, prova di ripristino del backup, prova di rollback e workflow di rilascio con le sue corse, con i limiti di ogni prova |
+| [DEPLOY.md](DEPLOY.md) | Come è pubblicato il backend su Laravel Cloud: configurazione, controlli del primo deploy, prova di ripristino del backup, prova di rollback, workflow di rilascio con le sue corse e prima esecuzione del seeder della demo, con i limiti di ogni prova |
 | [levels/00-fondamenta.md](levels/00-fondamenta.md) | Documento del Livello 0: obiettivo, cosa è stato fatto, decisioni, misure, cosa ho imparato, limiti |
 | [levels/01-ingredienti.md](levels/01-ingredienti.md) | Documento del Livello 1: obiettivo, cosa è stato fatto, decisioni, misure, mappa dei test, cosa ho imparato, limiti |
