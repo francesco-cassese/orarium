@@ -142,6 +142,8 @@ dati, registrando i risultati nella documentazione delle prestazioni.
 
 **Rivalutare se.** Il frontend cresce più in fretta del previsto, oppure emergono errori di tipo che TypeScript avrebbe evitato.
 
+**Aggiornamento del 12 dicembre 2026.** La strategia della migrazione (versione di TypeScript, ordine delle issue, strumenti) è in D-020 (issue #188).
+
 ## D-007 — Strumenti di qualità e test del frontend (livello 0, frontend)
 
 **Contesto.** Il frontend ha bisogno di formattazione uniforme, test automatici e fini di riga coerenti tra le macchine di sviluppo e la CI. Il template Vite non fornisce nessuno di questi strumenti.
@@ -453,6 +455,60 @@ Decisa il 10 dicembre 2026 (issue #176) e messa in produzione lo stesso giorno.
 
 **Rivalutare se.** Un visitatore normale riceve 429. Arriva l'autenticazione del Livello 2: allora la sola lettura lascia il posto ai permessi. Il conteggio rallenta il database. Cambio piano di Cloud.
 
+## D-020 — Migrazione del frontend a TypeScript: la strategia (typescript)
+
+Decisa il 12 dicembre 2026 (issue #188). Questa decisione non cambia il codice: elenca le issue della migrazione, che vengono dopo.
+
+**Contesto.** D-006 prevede la migrazione dopo il Livello 1 e prima del Livello 2. Il Livello 1 è chiuso (tag `level-01-optimized`, rilascio `v0.1.0`) e il primo deploy è fatto (D-016). Il frontend ha 7 file di codice in `frontend/src` (226 righe: `main.jsx`, `App.jsx`, `IngredientList.jsx`, `Pagination.jsx`, `api/ingredients.js`, `utils/formatPrice.js`, `utils/formatUnit.js`), 4 file di test (479 righe) e `test/setup.js`. I tipi dei dati sono già scritti come commenti JSDoc, come prevedeva D-006: `Ingredient` e `IngredientPage` in `api/ingredients.js`. I pacchetti `@types/react` e `@types/react-dom` sono già tra le dipendenze di sviluppo. `pnpm check` esegue lint, controllo della formattazione e test, e la CI esegue `pnpm check` e `pnpm build` (D-008). Nel laboratorio ho studiato TypeScript in 18 lezioni, fino al tipo `unknown`, e ho migrato di prova `formatUnit.js` in una cartella fuori dai repository.
+
+**Cosa ho verificato il 12 dicembre 2026.**
+- Su npm `typescript@latest` è la 7.0.2. Le versioni 6.x sono la 6.0.2 e la 6.0.3.
+- `typescript-eslint` 8.75.0 dichiara `typescript >=4.8.4 <6.1.0` e `eslint` `^8.57.0 || ^9.0.0 || ^10.0.0`: l'ESLint del progetto (10.x) rientra. La pagina «Dependency Versions» di `typescript-eslint` dà lo stesso intervallo per TypeScript e non nomina la versione 7.
+- La configurazione di ESLint di oggi legge solo i file `**/*.{js,jsx}`.
+- La pagina di TSConfig su `allowJs` dice che l'opzione «can be used as a way to incrementally add TypeScript files into JS projects by allowing the `.ts` and `.tsx` files to live along-side existing JavaScript files».
+- La guida di Vite («env and mode», sezione «IntelliSense for TypeScript») descrive un file `vite-env.d.ts` in `src` che estende `ImportMetaEnv`, e avverte che un `import` in quel file rompe l'estensione dei tipi.
+
+**Opzioni valutate.**
+
+Versione di TypeScript:
+- 7.0.2 (l'ultima): scartata per ora, perché `typescript-eslint` non la dichiara supportata.
+- 7.0.2 senza `typescript-eslint`: scartata. Con la configurazione di oggi i file `.ts` e `.tsx` restano fuori dal lint, e con loro la regola `react-hooks` sui componenti migrati.
+- 6.0.x con `typescript-eslint`: **scelta**.
+
+Modo di migrare:
+- Tutto in una pull request: scartata. I file da migrare hanno circa 700 righe in tutto, oltre le 400 che il [flusso di lavoro](WORKFLOW.md) indica per una PR, e rinomina e tipi starebbero nello stesso diff.
+- Un file alla volta, subito: scartata. I file dipendono l'uno dall'altro, e senza gli strumenti pronti il primo `.ts` non verrebbe controllato.
+- Prima gli strumenti, poi i file, da quelli senza dipendenze a quelli che ne hanno, con `.js` e `.ts` insieme grazie a `allowJs`: **scelta**.
+
+**Decisione.**
+- TypeScript 6.0.x, con la versione fissata. In `dependabot.yml` un `ignore` sulla major di `typescript`, come D-014 fa per MySQL e Redis. Si passa alla 7 in un'issue a parte, quando `typescript-eslint` la dichiara supportata.
+- `strict` acceso fin dal primo `tsconfig`: il codice è poco e non ho codice da proteggere con un'attivazione graduale.
+- `allowJs` acceso durante la migrazione e tolto nell'ultima issue.
+- Il controllo dei tipi è un passo di `pnpm check`, quindi della CI, separato dalla build: non so se `vite build` controlla i tipi.
+- `typescript-eslint` per i file `.ts` e `.tsx`, con la configurazione della sua guida «Getting Started».
+- Un file `vite-env.d.ts` per `import.meta.env.VITE_API_BASE_URL`.
+- Il lavoro sta nel milestone `TypeScript`, in sei issue, una pull request ciascuna, in questo ordine:
+  1. questa decisione (#188);
+  2. gli strumenti: TypeScript, `tsconfig`, `vite-env.d.ts`, controllo dei tipi in `pnpm check` e nella CI, `typescript-eslint`;
+  3. `utils/` e `api/`, con i tipi al posto del JSDoc;
+  4. i componenti: `Pagination`, `IngredientList`, `App`, `main`;
+  5. i test e `test/setup.js`;
+  6. la pulizia: `allowJs` tolto e documentazione aggiornata (`CONVENTIONS.md`, `frontend/README.md`, il documento del Livello 1, D-006).
+- Come si tipizza il corpo di `response.json()`, che è `any`, non è deciso: lo decido nell'issue 3 (asserzione `as`, oppure controllo a runtime partendo da `unknown`).
+
+**Conseguenze.**
+- Finché le issue non sono chiuse il frontend è in parte JavaScript e in parte TypeScript, e i file `.js` non vengono controllati.
+- Con l'`ignore` attivo Dependabot non propone la 7: se mi dimentico di toglierlo, resto sulla 6 senza accorgermene.
+
+**Non verificato.**
+- Se le prove del laboratorio, fatte con TypeScript 7.0.2 e con il Playground, danno gli stessi risultati con la 6.0.3.
+- Se `vite build` controlla i tipi.
+- Se `typescript-eslint` funziona con la 7.0.2, anche fuori dall'intervallo dichiarato: non l'ho provato.
+- I valori del `tsconfig`: li leggo dalla documentazione nell'issue 2.
+- Quanto lavoro richiede la migrazione.
+
+**Rivalutare se.** `typescript-eslint` dichiara il supporto a TypeScript 7 (e si passa alla 7), oppure tenere insieme `.js` e `.ts` crea più problemi di quelli che risolve.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
@@ -476,3 +532,4 @@ Decisa il 10 dicembre 2026 (issue #176) e messa in produzione lo stesso giorno.
 | D-017 | 2026-12-10 | Rilascio manuale con approvazione e API  | Deploy  |
 | D-018 | 2026-12-10 | Dati della demo: elenco scritto a mano   | Deploy  |
 | D-019 | 2026-12-10 | Protezione dagli abusi dell'API pubblica | Deploy  |
+| D-020 | 2026-12-12 | Migrazione a TypeScript: la strategia    | TypeScript |
