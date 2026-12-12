@@ -28,7 +28,7 @@ Il 2026-11-02 ho verificato che il blocco funziona: nella PR #48, un test fallit
 **Stato: attive.**
 - Le etichette di progetto (`type:*`, `area:*`, `size:*`, `blocked`, `needs-review`) sono elencate in [WORKFLOW.md](WORKFLOW.md#etichette-labels).
 - Restano le etichette predefinite di GitHub (`bug`, `enhancement`, `question`, ...). Il flusso di lavoro non le usa e possono essere eliminate.
-- Milestone: `L00 Foundations`, `L01 Ingredients` e `Deploy`. L'ultimo raccoglie il lavoro di pubblicazione su Cloud (D-016, D-017), che non appartiene a un livello.
+- Milestone: `L00 Foundations`, `L01 Ingredients`, `Deploy` e `TypeScript`. `Deploy` raccoglie il lavoro di pubblicazione su Cloud (D-016, D-017), che non appartiene a un livello. `TypeScript` raccoglie la migrazione del frontend (D-020), anch'essa fuori dai livelli, ed è stato creato il 2026-12-12.
 
 ## Pagina del repository
 
