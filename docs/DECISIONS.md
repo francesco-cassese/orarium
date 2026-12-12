@@ -524,6 +524,19 @@ Modo di migrare:
 - Se Dependabot lascia davvero fuori la 7: lo vedrò al primo giro mensile.
 - Cosa succede quando esce una TypeScript 6.1: l'`ignore` toglie solo la major, quindi Dependabot la proporrebbe nel gruppo `minor-and-patch`, mentre `typescript-eslint` 8.75.0 dichiara `typescript` `<6.1.0`. L'intervallo si può escludere anche con `versions`, che la pagina delle opzioni di Dependabot descrive.
 
+**Aggiornamento del 13 dicembre 2026 (issue #199).** `formatUnit`, `formatPrice` e `fetchIngredients` sono diventati file `.ts`, uno per commit, con i tipi scritti nel codice al posto dei `@param {…}`, `@returns {…}` e `@typedef` del JSDoc. Le descrizioni in italiano sono rimaste come commento. Quello che ho visto e scelto:
+
+- **Gli import con `.js` reggono.** `IngredientList.jsx` importa i tre file con l'estensione `.js` (`./api/ingredients.js`, `./utils/formatPrice.js`, `./utils/formatUnit.js`) e il test `ingredients.test.js` importa `./ingredients.js`. Dopo il rinomino in `.ts`, `vite build` e Vitest li trovano lo stesso. Per TypeScript, la pagina «Modules - Reference» (sezione «File extension substitution») dice: «TypeScript can resolve to a `.ts` or `.d.ts` file even if the module specifier explicitly uses a `.js` file extension». È una regola sulla risoluzione dei tipi: da noi i file che importano sono `.js` e `.jsx` e non vengono controllati (`checkJs` è spento), e Vite non controlla i tipi, quindi la regola non basta a spiegare perché build e test funzionano. Per Vite e Vitest non ho trovato niente nella guida «Features»: ho solo osservato che funziona.
+- **`response.json()` è `any`.** Passando il mouse su `json` in VS Code il tooltip dice `(method) Body.json(): Promise<any>`. Ho scelto l'asserzione `as IngredientPage`, in un solo punto e con un commento. Un controllo a runtime partendo da `unknown` cambierebbe il comportamento, perché oggi `body.data` e `body.meta` non vengono controllati, e l'issue non vuole cambi di comportamento. Non l'ho fatto: il corpo della risposta non è controllato.
+- **Un errore che il JSDoc non vedeva.** `params.append('page', page)` passava un numero a un parametro che vuole una stringa, e TypeScript ha dato `TS2345`. Ora è `String(page)`. I test controllano l'URL (`page=2` e `page=1`) e passano senza modifiche.
+- **`interface` per `Ingredient` e `IngredientPage`,** con `unit` limitato a `g`, `kg`, `ml`, `l` e `pc`. Nel progetto non c'è una regola su `type` e `interface`: ho seguito l'euristica del Handbook («usa `interface` finché non hai bisogno di funzionalità di `type`»). `formatUnit` accetta `string`, come diceva il JSDoc.
+- **I punti lasciati aperti dopo l'issue 2.** (1) Un errore di tipo voluto (`export const numero: number = 'testo'`, commit `f5e8681`, su una pull request in bozza chiusa senza unirla) ha fatto fallire la Frontend CI nel passo `pnpm check`, con `TS2322` ed exit 2 (run 49040352565). (2) Dopo l'unione del `dependabot.yml`, Dependabot ha aperto le pull request #194, #195, #196 e #197 e nessuna riguardava `typescript`. La #197 ha invece aggiornato `prettier`, che è fissato in modo esatto, quindi le versioni esatte vengono aggiornate. Non ho provato a togliere l'`ignore` per vedere se la 7 sarebbe comparsa.
+
+**Non verificato dopo l'issue 3.**
+- Se `vite build` fallisce con un errore di tipo: la CI si ferma prima, a `tsc`.
+- Cosa succede quando esce TypeScript 6.1.
+- Il corpo della risposta non è controllato a runtime.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
