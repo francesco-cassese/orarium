@@ -509,6 +509,21 @@ Modo di migrare:
 
 **Rivalutare se.** `typescript-eslint` dichiara il supporto a TypeScript 7 (e si passa alla 7), oppure tenere insieme `.js` e `.ts` crea più problemi di quelli che risolve.
 
+**Aggiornamento del 12 dicembre 2026 (issue #192).** Gli strumenti sono installati. Quello che ho letto e scelto:
+
+- **Vite non controlla i tipi.** La guida di Vite (sezione «TypeScript» di «Features») dice: «Vite only performs transpilation on `.ts` files and does **NOT** perform type checking». Con `vite build` non l'ho provato. Il controllo è `tsc --noEmit`, nello script `typecheck`, e `pnpm check` lo esegue prima dei test.
+- **Versioni.** TypeScript 6.0.3, esatta (`-E`), e `typescript-eslint` `^8.75.0`.
+- **`tsconfig.json`.** `strict`, `allowJs`, `noEmit` e `include: ["src"]` vengono da questa decisione. `isolatedModules: true` e `skipLibCheck: true` vengono dalla guida di Vite, e `types: ["vite/client"]` dalla sezione «Client Types» della stessa guida. `target` (`ES2023`), `lib` (`["ES2023", "DOM"]`), `module` (`ESNext`), `moduleResolution` (`bundler`) e `jsx` (`react-jsx`) vengono dal template `template-react-ts` di Vite (la copia che ho letto il 1 dicembre 2026). `checkJs` resta spento: i file `.js` e `.jsx` si possono importare ma non vengono controllati.
+- **Il template di Vite non ha `strict`**, e in TypeScript 6.0 `strict` è acceso di default e `types` parte vuoto (annuncio di TypeScript 6.0: «`strict` is now `true` by default», «the default `types` value will be `[]`»). Scrivo `strict` lo stesso, perché il file lo dica senza conoscere i default, e `types` serve per `import.meta.env`.
+- **`src/vite-env.d.ts`** dichiara `VITE_API_BASE_URL` come `string`. Provato con un file `.ts` che la assegnava a un `number`: TypeScript ha dato errore, poi ho cancellato il file.
+- **`typescript-eslint`.** Un blocco `**/*.{ts,tsx}` in `eslint.config.js` con le regole `recommended` di ESLint e di `typescript-eslint`, più `react-hooks` e `react-refresh` come per i `.js` e i `.jsx`. La guida non dice come affiancarlo a un blocco già esistente: la scelta è mia. Provato con un file `.tsx` con due errori voluti (un Hook chiamato dentro una condizione e un `any`): ESLint li ha segnalati tutti e due. Il blocco dei `.js` e dei `.jsx` non è cambiato.
+- **Dependabot.** Un `ignore` sulla major di `typescript` per `/frontend`.
+
+**Non verificato dopo l'issue 2.**
+- Se `vite build` fallisce con un errore di tipo: la guida dice di no, non l'ho provato.
+- Se Dependabot lascia davvero fuori la 7: lo vedrò al primo giro mensile.
+- Cosa succede quando esce una TypeScript 6.1: l'`ignore` toglie solo la major, quindi Dependabot la proporrebbe nel gruppo `minor-and-patch`, mentre `typescript-eslint` 8.75.0 dichiara `typescript` `<6.1.0`. L'intervallo si può escludere anche con `versions`, che la pagina delle opzioni di Dependabot descrive.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
