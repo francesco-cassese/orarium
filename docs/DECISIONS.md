@@ -555,6 +555,32 @@ Modo di migrare:
 
 **Non verificato dopo l'issue 4.** Cosa vedrebbe `tsc` se `status` fosse una `string`. Perché `tsc` accetta l'import dello SCSS e perché Vite risolve `.jsx` verso `.tsx`. Il server di sviluppo con i file `.tsx` l'ho provato a mano una volta, non in CI.
 
+**Aggiornamento del 13 dicembre 2026 (issue #203).** I file di test e `setup` sono diventati TypeScript, uno per commit: `setup.ts`, `Pagination.test.tsx`, `App.test.tsx`, `ingredients.test.ts` e `IngredientList.test.tsx`.
+
+**Decisione.**
+
+- `setup.js` diventa `setup.ts` e in `vite.config.js` ho cambiato `setupFiles`.
+- `Pagination.test` e `App.test`: ho solo rinominato i file in `.tsx`.
+- In `ingredients.test` e `IngredientList.test` ho scritto il tipo di `data` in `respondWith` (`Ingredient[]`) e ho importato `Ingredient` con `{ type Ingredient }`. In `IngredientList.test` ho scritto anche il tipo dei dati d'esempio (`ingredients: Ingredient[]`).
+- Per `fetch` ho scritto una funzione `mockedFetch()` che restituisce `vi.mocked(fetch, { partial: true })`, e l'ho usata al posto di `fetch.mockReturnValue(…)` e delle altre chiamate simili.
+
+**Conseguenze.**
+
+- Con `partial: true` `tsc` non mi avvisa se il codice usa una parte della risposta che la finta non ha. La finta ha solo `ok` e `json` (e nel caso d'errore `ok` e `status`).
+- `respondWith` e `mockedFetch` sono scritte due volte, in `ingredients.test.ts` e in `IngredientList.test.tsx`. Metterle in un file solo è un'altra modifica e per ora non l'ho decisa.
+- `vi.mocked` non cambia il codice che gira: la pagina di Vitest dice «Just returns the object that was passed».
+
+**Provato il 13 dicembre 2026.** Rinominando `Pagination.test` e `App.test` `tsc` non ha dato errori. In `ingredients.test` ne ha dati 6: un `TS7006` su `data`, che non aveva un tipo, e 5 `TS2339` su `fetch.mockReturnValue`. Per `tsc` `fetch` è quella del browser e non un mock: nella pagina di Vitest `vi.stubGlobal` accetta come valore `unknown`. Quando ho scritto `data: Ingredient` (un solo ingrediente) sono usciti 3 errori `TS2345`, spariti con `Ingredient[]`. Con `vi.mocked(fetch)` è uscito un `TS2345` perché la mia risposta finta non ha le altre proprietà di `Response`; con `{ partial: true }` è sparito. In `IngredientList.test` gli errori erano 20, dello stesso tipo, più uno su `([url])` (`TS7031`) che è sparito da solo quando ho tipizzato `fetch`: la pagina di Vitest dice che `mock.calls` ha i tipi dei parametri della funzione. Dopo ogni file `pnpm check` è passato (25 test), e anche `pnpm build`. I test sono passati anche con `setupFiles` che puntava ancora a `setup.js` quando il file era già `setup.ts`: i test con `toBeInTheDocument` funzionavano, quindi il setup è stato eseguito.
+
+**Non verificato dopo l'issue 5.**
+
+- Perché Vitest trova `setup.ts` quando `setupFiles` dice `setup.js`: la pagina di `setupFiles` dice solo che i percorsi sono relativi a `root`.
+- Perché `tsc` accetta `vi.fn()` come `onPageChange`, che è una funzione `(page: number) => void`: la pagina dei mock non dice che tipo ha `vi.fn()` senza argomenti.
+- Perché `{ partial: true }` funziona con una promise.
+- Perché `mockedFetch` deve essere una funzione e non una costante in cima al file: è un mio ragionamento e non l'ho provato.
+- Cosa dice `tsc` se non scrivo il tipo di `ingredients`.
+- Perché `pnpm format` ha riscritto `IngredientList.test.jsx` senza che Git vedesse una modifica: penso ai fine riga, ma non l'ho verificato.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
