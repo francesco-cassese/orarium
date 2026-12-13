@@ -537,6 +537,24 @@ Modo di migrare:
 - Cosa succede quando esce TypeScript 6.1.
 - Il corpo della risposta non è controllato a runtime.
 
+**Aggiornamento del 13 dicembre 2026 (issue #201).** `Pagination`, `IngredientList`, `App` e `main` sono diventati file `.tsx`, uno per commit.
+
+**Decisione.**
+
+- `Pagination`: le props sono descritte da un'`interface` (`PaginationProps`) con i commenti `/** … */` sopra i campi, come nell'esempio di «Using TypeScript» di React. Le descrizioni in italiano del JSDoc sono rimaste.
+- `IngredientList`: `useState<Ingredient[]>([])`, con il tipo importato da `api/ingredients.ts` (`import … { type Ingredient }`), e `type Status = 'loading' | 'ready' | 'error'` per lo stato della richiesta, come fa la pagina di React per le unioni di stringhe.
+- `App`: solo il rinomino.
+- `main`: asserzione non-null (`!`) su `document.getElementById('root')`, perché il `div#root` è in `index.html` e perché la pagina di `createRoot` dice che con `null` React dà già l'errore «Target container is not a DOM element». `index.html` ora carica `/src/main.tsx`.
+
+**Conseguenze.**
+
+- L'asserzione non-null non cambia il codice che gira. Se qualcuno cambiasse l'id in `index.html`, TypeScript non se ne accorgerebbe e l'errore verrebbe da React all'avvio.
+- Con `status` come unione, un errore di battitura in un confronto è un errore di `tsc`.
+
+**Provato il 13 dicembre 2026.** Dopo ogni file `pnpm check` è passato (25 test). Dopo il rinomino di `IngredientList`, `useState([])` dava cinque errori (`TS2345` e quattro `TS2339`) con una sola causa: da `[]` TypeScript ricava `never[]`. Gli altri `useState` non davano errore, perché il tipo si ricava dal valore iniziale. Con un errore di battitura voluto (`'redy'`) `tsc` ha dato `TS2367`. In `main`, `document.getElementById('root')` è `HTMLElement | null` e `createRoot` non accetta `null` (`TS2345`). Dopo il rinomino in `.tsx`, build e Vitest trovano `./Pagination.jsx` e `./App.jsx`, e la build è passata anche con `index.html` che puntava ancora a `/src/main.jsx`, un file che non c'era più. Le build dopo `Pagination`, `App` e `main` hanno dato lo stesso nome di file JavaScript, con lo stesso hash, della build dopo l'issue 3: un indizio che il risultato non cambia, non una prova. `tsc` accetta l'import di `./styles/main.scss`. Ho avviato Docker, il backend e `pnpm dev`: l'elenco (400 pagine: 20.000 righe del seeder, 50 per pagina) e il paginatore funzionano, senza errori.
+
+**Non verificato dopo l'issue 4.** Cosa vedrebbe `tsc` se `status` fosse una `string`. Perché `tsc` accetta l'import dello SCSS e perché Vite risolve `.jsx` verso `.tsx`. Il server di sviluppo con i file `.tsx` l'ho provato a mano una volta, non in CI.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
