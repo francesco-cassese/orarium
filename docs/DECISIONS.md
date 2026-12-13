@@ -68,7 +68,7 @@ Qui scrivo le scelte tecniche che ho fatto e che hanno dei pro e dei contro. Le 
 
 **Decisione.** Redis gira in Docker con l'immagine `redis:8.2.10`, scritta in `compose.yaml`. La porta `6379` è legata a `127.0.0.1`: si raggiunge solo dal mio computer, non dalla rete. C'è un volume `redis_data` (dove restano i dati) e un healthcheck con `redis-cli ping` (un controllo che dice se Redis risponde).
 
-Laravel parla con Redis tramite **predis** (`predis/predis` in `composer.json`, `REDIS_CLIENT=predis` nel `.env`). Il template di Laravel usa invece **phpredis** (`REDIS_CLIENT=phpredis`), ma sul mio ambiente l'estensione non c'è. Predis è una libreria PHP che si aggiunge con `composer require predis/predis`: il template non la include.
+Laravel parla con Redis usando **predis** (`predis/predis` in `composer.json`, `REDIS_CLIENT=predis` nel `.env`). Il template di Laravel usa invece **phpredis** (`REDIS_CLIENT=phpredis`), ma sul mio ambiente l'estensione non c'è. Predis è una libreria PHP che si aggiunge con `composer require predis/predis`: il template non la include.
 
 MySQL gira in Docker con l'immagine `mysql:8.4.13`. La porta `3307` è legata a `127.0.0.1`, quindi anche questa si raggiunge solo dal mio computer. Ho scelto `3307` per non andare in conflitto con un MySQL già installato. Ci sono un volume `mysql_data` e un healthcheck con `mysqladmin ping`. Laravel gira in locale, fuori da Docker, e si collega ai servizi su `127.0.0.1`.
 
@@ -129,7 +129,7 @@ Le credenziali di sviluppo stanno nei file `.env` (nella radice e in `backend/`)
 - Testing Library con jsdom per i componenti: **scelta**.
 
 **Decisione.**
-- **Prettier** alla versione esatta `3.9.10`, senza `^`. La [guida di installazione](https://prettier.io/docs/install) consiglia la versione esatta, perché anche una patch di Prettier può cambiare la formattazione. È l'unica dipendenza con la versione esatta. Le altre usano `^`, perché il lockfile garantisce comunque che l'installazione sia sempre la stessa.
+- **Prettier** alla versione esatta `3.9.10`, senza `^`. La [guida di installazione](https://prettier.io/docs/install) consiglia la versione esatta, perché anche una patch di Prettier può cambiare la formattazione. È l'unica dipendenza con la versione esatta. Le altre usano `^`, perché il lockfile fa comunque in modo che l'installazione sia sempre la stessa.
 - **Regole di `frontend/.prettierrc`**, confrontate con i [valori di default](https://prettier.io/docs/options):
   - `semi: false` (default `true`) e `singleQuote: true` (default `false`) sono diverse dal default.
   - `trailingComma: "all"`, `printWidth: 80` ed `endOfLine: "lf"` sono uguali al default.
@@ -159,7 +159,7 @@ Le credenziali di sviluppo stanno nei file `.env` (nella radice e in `backend/`)
 - I test giravano su SQLite in memoria, ma ora non è più così (superata da D-010: i test usano MySQL e l'estensione `pdo_mysql`).
 - La APP_KEY di test sta in `phpunit.xml`, quindi i test non la leggono dal `.env`. Però il file `.env` deve esistere anche in CI: senza, phpdotenv (la libreria che legge il `.env`) dà un avviso e Pest lo mostra come warning. Per questo lo step `cp .env.example .env` crea il file prima di `composer check`.
 - La cache di Composer usa come chiave l'hash di `composer.lock` (un codice che cambia quando cambia il file).
-- Come primo controllo c'è `composer validate --strict`: guarda che `composer.json` sia valido e che il lockfile sia allineato. È come `--frozen-lockfile` nel frontend.
+- Come primo controllo c'è `composer validate --strict`: guarda che `composer.json` sia valido e che il lockfile sia aggiornato rispetto a `composer.json`. È come `--frozen-lockfile` nel frontend.
 - Il job si chiama `backend`, diverso da quello del frontend (D-008). Nomi diversi evitano confusione quando i controlli diventeranno obbligatori nel ruleset.
 
 ## D-010 — Database dei test: MySQL (livello 1)
