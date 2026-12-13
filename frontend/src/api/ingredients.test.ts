@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import fetchIngredients from './ingredients.js'
+import fetchIngredients, { type Ingredient } from './ingredients.js'
 
 // Risposta simulata dell'API, nella stessa forma del backend: { data: [...], meta: { ... } }.
-function respondWith(data, meta = { current_page: 1, last_page: 1 }) {
+function respondWith(
+  data: Ingredient[],
+  meta = { current_page: 1, last_page: 1 },
+) {
   return Promise.resolve({
     ok: true,
     json: () => Promise.resolve({ data, meta }),
   })
+}
+
+// `fetch` viene sostituita in beforeEach: va letta quando serve, non prima.
+function mockedFetch() {
+  return vi.mocked(fetch, { partial: true })
 }
 
 beforeEach(() => {
@@ -21,7 +29,7 @@ afterEach(() => {
 
 // Il testo cercato e il numero di pagina finiscono nell'indirizzo della richiesta.
 it('requests the page with the search text and the page number', async () => {
-  fetch.mockReturnValue(respondWith([]))
+  mockedFetch().mockReturnValue(respondWith([]))
 
   await fetchIngredients('farina', 2)
 
@@ -32,7 +40,7 @@ it('requests the page with the search text and the page number', async () => {
 
 // Senza testo cercato, l'indirizzo non ha il parametro search e chiede la prima pagina.
 it('omits the search parameter and requests page 1 by default', async () => {
-  fetch.mockReturnValue(respondWith([]))
+  mockedFetch().mockReturnValue(respondWith([]))
 
   await fetchIngredients('')
 
@@ -43,7 +51,7 @@ it('omits the search parameter and requests page 1 by default', async () => {
 
 // Lo spazio nel testo cercato finisce nell'indirizzo in forma codificata.
 it('encodes a search text with a space in the URL', async () => {
-  fetch.mockReturnValue(respondWith([]))
+  mockedFetch().mockReturnValue(respondWith([]))
 
   await fetchIngredients('farina 00')
 
@@ -57,7 +65,7 @@ it('returns only data and meta from the response body', async () => {
   const data = [{ id: 1, name: 'farina 00', unit: 'kg', price_cents: 120 }]
   const meta = { current_page: 1, last_page: 1 }
   const links = { next: null }
-  fetch.mockReturnValue(
+  mockedFetch().mockReturnValue(
     Promise.resolve({
       ok: true,
       json: () => Promise.resolve({ data, meta, links }),
@@ -71,7 +79,7 @@ it('returns only data and meta from the response body', async () => {
 
 // Se la API risponde con un errore, la funzione lancia un errore con lo stato.
 it('rejects with the status when the response is not ok', async () => {
-  fetch.mockReturnValue(Promise.resolve({ ok: false, status: 500 }))
+  mockedFetch().mockReturnValue(Promise.resolve({ ok: false, status: 500 }))
 
   await expect(fetchIngredients('')).rejects.toThrow(
     'Request failed with status 500',
