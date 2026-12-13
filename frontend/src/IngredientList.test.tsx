@@ -2,18 +2,27 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import IngredientList from './IngredientList'
+import { type Ingredient } from './api/ingredients.js'
 
-const ingredients = [
+const ingredients: Ingredient[] = [
   { id: 1, name: 'farina 00', unit: 'kg', price_cents: 120 },
   { id: 2, name: 'burro fresco', unit: 'kg', price_cents: 950 },
 ]
 
 // Risposta simulata dell'API, nella stessa forma del backend: { data: [...], meta: { ... } }.
-function respondWith(data, meta = { current_page: 1, last_page: 1 }) {
+function respondWith(
+  data: Ingredient[],
+  meta = { current_page: 1, last_page: 1 },
+) {
   return Promise.resolve({
     ok: true,
     json: () => Promise.resolve({ data, meta }),
   })
+}
+
+// `fetch` viene sostituita in beforeEach: va letta quando serve, non prima.
+function mockedFetch() {
+  return vi.mocked(fetch, { partial: true })
 }
 
 beforeEach(() => {
@@ -29,7 +38,7 @@ afterEach(() => {
 
 // La pagina mostra ogni ingrediente in una riga della tabella.
 it('shows the ingredients in a table', async () => {
-  fetch.mockReturnValue(respondWith(ingredients))
+  mockedFetch().mockReturnValue(respondWith(ingredients))
 
   render(<IngredientList />)
 
@@ -42,7 +51,7 @@ it('shows the ingredients in a table', async () => {
 
 // I pezzi si mostrano come «pz»: `pc` è solo il codice dell'API. Le altre unità restano uguali.
 it('shows pieces as pz and keeps the other units', async () => {
-  fetch.mockReturnValue(
+  mockedFetch().mockReturnValue(
     respondWith([
       { id: 3, name: 'uova', unit: 'pc', price_cents: 30 },
       { id: 4, name: 'farina 00', unit: 'kg', price_cents: 120 },
@@ -58,7 +67,7 @@ it('shows pieces as pz and keeps the other units', async () => {
 
 // Mentre la richiesta è in corso, la pagina mostra uno stato di caricamento.
 it('shows a loading state while the list is loading', () => {
-  fetch.mockReturnValue(new Promise(() => {}))
+  mockedFetch().mockReturnValue(new Promise(() => {}))
 
   render(<IngredientList />)
 
@@ -67,7 +76,7 @@ it('shows a loading state while the list is loading', () => {
 
 // Se la richiesta fallisce, la pagina mostra un messaggio di errore.
 it('shows an error when the request fails', async () => {
-  fetch.mockRejectedValue(new Error('rete'))
+  mockedFetch().mockRejectedValue(new Error('rete'))
 
   render(<IngredientList />)
 
@@ -76,7 +85,7 @@ it('shows an error when the request fails', async () => {
 
 // Digitando nella ricerca, la pagina chiede all'API solo gli ingredienti con quel testo.
 it('asks the API with the search text', async () => {
-  fetch.mockReturnValue(respondWith([]))
+  mockedFetch().mockReturnValue(respondWith([]))
 
   render(<IngredientList />)
   await userEvent.type(
@@ -93,7 +102,7 @@ it('asks the API with the search text', async () => {
 
 // All'apertura la lista chiede la prima pagina.
 it('asks for the first page', () => {
-  fetch.mockReturnValue(respondWith(ingredients))
+  mockedFetch().mockReturnValue(respondWith(ingredients))
 
   render(<IngredientList />)
 
@@ -104,7 +113,7 @@ it('asks for the first page', () => {
 
 // Il paginatore dice a che pagina sei e quante ce ne sono.
 it('shows the current page and the last page', async () => {
-  fetch.mockReturnValue(
+  mockedFetch().mockReturnValue(
     respondWith(ingredients, { current_page: 1, last_page: 3 }),
   )
 
@@ -115,7 +124,7 @@ it('shows the current page and the last page', async () => {
 
 // Alla prima pagina non si può tornare indietro, ma si può andare avanti.
 it('disables Indietro on the first page', async () => {
-  fetch.mockReturnValue(
+  mockedFetch().mockReturnValue(
     respondWith(ingredients, { current_page: 1, last_page: 3 }),
   )
 
@@ -129,7 +138,7 @@ it('disables Indietro on the first page', async () => {
 
 // All'ultima pagina non si può andare avanti.
 it('disables Avanti on the last page', async () => {
-  fetch.mockReturnValue(
+  mockedFetch().mockReturnValue(
     respondWith(ingredients, { current_page: 3, last_page: 3 }),
   )
 
@@ -143,7 +152,7 @@ it('disables Avanti on the last page', async () => {
 
 // Il clic su Avanti chiede la pagina successiva.
 it('asks for the next page when Avanti is clicked', async () => {
-  fetch.mockReturnValue(
+  mockedFetch().mockReturnValue(
     respondWith(ingredients, { current_page: 1, last_page: 3 }),
   )
 
@@ -162,7 +171,7 @@ it('asks for the next page when Avanti is clicked', async () => {
 
 // Cambiare il testo cercato riporta alla prima pagina.
 it('goes back to the first page when the search text changes', async () => {
-  fetch.mockReturnValue(
+  mockedFetch().mockReturnValue(
     respondWith(ingredients, { current_page: 1, last_page: 3 }),
   )
 
@@ -185,7 +194,7 @@ it('goes back to the first page when the search text changes', async () => {
 
 // Il clic su Indietro chiede la pagina precedente.
 it('asks for the previous page when Indietro is clicked', async () => {
-  fetch
+  mockedFetch()
     .mockReturnValueOnce(
       respondWith(ingredients, { current_page: 1, last_page: 3 }),
     )
@@ -214,7 +223,7 @@ it('asks for the previous page when Indietro is clicked', async () => {
 // Digitando «far» senza pause, la pagina non chiede ancora nulla con search=: aspetta che l'utente smetta.
 it('does not ask the API with the search text while the user is still typing', () => {
   vi.useFakeTimers()
-  fetch.mockReturnValue(respondWith([]))
+  mockedFetch().mockReturnValue(respondWith([]))
 
   render(<IngredientList />)
   const campo = screen.getByRole('searchbox', { name: 'Cerca' })
@@ -239,7 +248,7 @@ it('does not ask the API with the search text while the user is still typing', (
 // Attesa di 300 ms dall'ultima modifica: più lunga della pausa di 100 ms tra una modifica e l'altra, più corta di un'attesa che sembri lenta.
 it('asks the API once for the final search text', () => {
   vi.useFakeTimers()
-  fetch.mockReturnValue(respondWith([]))
+  mockedFetch().mockReturnValue(respondWith([]))
 
   render(<IngredientList />)
   const campo = screen.getByRole('searchbox', { name: 'Cerca' })
@@ -263,7 +272,7 @@ it('asks the API once for the final search text', () => {
     vi.advanceTimersByTime(1)
   })
   expect(
-    fetch.mock.calls.filter(
+    mockedFetch().mock.calls.filter(
       ([url]) => url === 'http://api.test/api/v1/ingredients?search=far&page=1',
     ),
   ).toHaveLength(1)
@@ -272,7 +281,7 @@ it('asks the API once for the final search text', () => {
 
 // Dalla pagina 2, cambiare la ricerca chiede la pagina 1 solo dopo l'attesa.
 it('waits before asking the API after the search text changes from page 2', async () => {
-  fetch
+  mockedFetch()
     .mockReturnValueOnce(
       respondWith(ingredients, { current_page: 1, last_page: 3 }),
     )
@@ -289,7 +298,7 @@ it('waits before asking the API after the search text changes from page 2', asyn
   await screen.findByText('Pagina 2 di 3')
 
   vi.useFakeTimers()
-  fetch.mockClear()
+  mockedFetch().mockClear()
 
   fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca' }), {
     target: { value: 'f' },
@@ -307,7 +316,7 @@ it('waits before asking the API after the search text changes from page 2', asyn
 
 // Dalla pagina 2, il timer che parte all'apertura non riporta la pagina a 1.
 it('keeps the page after the timer started on mount has ended', async () => {
-  fetch
+  mockedFetch()
     .mockReturnValueOnce(
       respondWith(ingredients, { current_page: 1, last_page: 3 }),
     )
