@@ -1,28 +1,24 @@
 # Registro delle decisioni di progetto
 
-Ogni scelta tecnica con compromessi viene registrata nel momento in cui è presa, con il contesto, le alternative
-valutate, la decisione, le sue conseguenze e le condizioni per rivederla.
+Qui scrivo le scelte tecniche che ho fatto e che hanno dei pro e dei contro. Le scrivo nel momento in cui le prendo. Per ognuna annoto perché ho dovuto scegliere, cosa ho valutato, cosa ho deciso, cosa cambia e quando potrei cambiare idea.
 
 ## D-001 — Repository monorepo (livello 0)
 
-**Contesto.** Backend e frontend evolvono insieme: una funzionalità tocca quasi sempre entrambi. Con due repository
-servirebbero due issue, due PR e un ordine di merge da coordinare, e la documentazione trasversale (prestazioni,
-decisioni, benchmark) andrebbe duplicata.
+**Contesto.** Backend e frontend cambiano quasi sempre insieme: quando aggiungo una funzione devo toccare tutti e due. Con due repository dovrei aprire due issue e due PR e decidere in che ordine unirle. Anche la documentazione su prestazioni, decisioni e benchmark dovrei tenerla in doppia copia.
 
 **Opzioni valutate.**
 - Monorepo con `backend/`, `frontend/`, `benchmarks/` e `docs/`: **scelta**.
 - Due repository separati, uno per l'API e uno per l'interfaccia: scartata.
 
-**Decisione.** Monorepo. Ogni funzionalità è una sola PR revisionabile e il contratto API resta allineato al frontend.
+**Decisione.** Un solo repository. Ogni funzione è una sola PR e l'API resta allineata al frontend.
 
-**Conseguenze.** La CI ha due job distinti, uno per cartella (D-008, D-009). Non serve ancora nessuno strumento di gestione del monorepo (Nx, Turborepo).
+**Conseguenze.** La CI ha due job, uno per cartella (D-008, D-009). Per ora non uso strumenti per gestire i monorepo (Nx, Turborepo).
 
-**Rivalutare se.** Frontend e backend hanno cicli di rilascio o team indipendenti.
+**Rivalutare se.** Frontend e backend hanno bisogno di rilasci separati o di persone diverse.
 
 ## D-002 — Stile dell'interfaccia (livello 0, frontend)
 
-**Contesto.** Lo stile determina la dimensione del CSS caricato dal browser, la coerenza visiva e la quantità di CSS
-da mantenere a mano.
+**Contesto.** Lo stile influisce su tre cose: quanto CSS scarica il browser, quanto l'interfaccia resta coerente e quanto CSS devo scrivere e tenere in ordine io.
 
 **Opzioni valutate.**
 - CSS scritto a mano: scartata.
@@ -30,161 +26,141 @@ da mantenere a mano.
 - Libreria di componenti già stilizzati (ad esempio Material UI): scartata.
 - Approccio utility-first (ad esempio Tailwind): scartata.
 
-**Decisione.** Bootstrap 5 personalizzato con SCSS:
-- variabili Sass sovrascritte per ottenere un tema proprio;
-- si importano solo i moduli usati (griglia, bottoni, form, tabelle);
-- gli stili dei componenti stanno in moduli `*.module.scss`, con `@use` al posto di `@import`;
-- classi Bootstrap dirette come impostazione predefinita, `react-bootstrap` solo per i componenti con comportamento
-  (modali, menu a tendina);
-- nessun jQuery.
+**Decisione.** Uso Bootstrap 5 e lo personalizzo con SCSS (un modo di scrivere il CSS con variabili e moduli):
+- cambio le variabili Sass di Bootstrap per avere uno stile mio;
+- importo solo i pezzi che uso (griglia, bottoni, form, tabelle);
+- gli stili dei miei componenti stanno in file `*.module.scss`, e lì uso `@use` al posto di `@import`;
+- uso direttamente le classi di Bootstrap. Uso `react-bootstrap` solo dove un componente deve comportarsi in un certo modo (modali, menu a tendina);
+- niente jQuery.
 
-**Conseguenze.** La dimensione del CSS va misurata con Bootstrap completo e con i soli moduli usati. Il risultato
-entra nella documentazione delle prestazioni del frontend.
+**Conseguenze.** Devo misurare quanto pesa il CSS con Bootstrap intero e con i soli pezzi che uso. Poi scrivo il risultato nella documentazione sulle prestazioni del frontend.
 
-**Rivalutare se.** Il CSS diventa troppo pesante, oppure personalizzare Bootstrap richiede più lavoro che scrivere
-stili propri.
+**Rivalutare se.** Il CSS diventa troppo pesante, oppure personalizzare Bootstrap mi costa più fatica che scrivere gli stili da solo.
 
-**Aggiornamento (4 novembre 2026).** Bootstrap 5.3.8 si importa con `@import` e usa ancora funzioni globali di Sass, quindi la regola «`@use` al posto di `@import`» vale per i nostri moduli e non per Bootstrap. In `frontend/src/styles/main.scss` si importano solo le parti usate; in `vite.config.js` sono silenziati gli avvisi di deprecazione `import`, `global-builtin`, `color-functions` e `if-function`, perché vengono dal codice di Bootstrap e rendevano illeggibile l'output della build (oltre 270 avvisi). Dart Sass 3.0 toglierà `@import`: `sass` è con `^1.x`, quindi non passa da solo alla 3.0. **Rivalutare se** esce una versione di Bootstrap che usa `@use`, oppure se `sass` deve salire alla 3.0.
+**Aggiornamento (4 novembre 2026).** Bootstrap 5.3.8 si importa ancora con `@import` e usa funzioni vecchie di Sass. Quindi la regola «`@use` al posto di `@import`» vale solo per i miei file, non per Bootstrap. In `frontend/src/styles/main.scss` importo solo le parti che uso. In `vite.config.js` ho spento gli avvisi `import`, `global-builtin`, `color-functions` e `if-function`. Sono avvisi di deprecazione, cioè dicono che una funzione sparirà. Arrivano dal codice di Bootstrap, non dal mio, e erano oltre 270: l'output della build era illeggibile. Dart Sass 3.0 toglierà `@import`. Il pacchetto `sass` è con `^1.x`, quindi non passa da solo alla 3.0. **Rivalutare se** esce una versione di Bootstrap che usa `@use`, oppure se devo portare `sass` alla 3.0.
 
 ## D-003 — Gestore di pacchetti del frontend (livello 0)
 
-**Contesto.** La CI reinstalla le dipendenze a ogni pull request. Velocità di installazione, occupazione su disco e
-installazioni riproducibili pesano a ogni ciclo di lavoro.
+**Contesto.** La CI è il controllo automatico che parte a ogni pull request, e ogni volta reinstalla le dipendenze. Mi importano tre cose: che l'installazione sia veloce, che occupi poco spazio sul disco e che dia sempre lo stesso risultato.
 
 **Opzioni valutate.**
 - npm: scartata.
 - pnpm: **scelta**.
 - yarn: scartata.
 
-**Decisione.** pnpm. Il file `pnpm-lock.yaml` è versionato; la CI esegue `pnpm install --frozen-lockfile`; il campo
-`packageManager` in `package.json` fissa la versione di pnpm.
+**Decisione.** pnpm. Il file `pnpm-lock.yaml` (che elenca le versioni esatte) sta nel repository. La CI esegue `pnpm install --frozen-lockfile`, cioè installa senza cambiare il lockfile. Il campo `packageManager` in `package.json` fissa la versione di pnpm.
 
-**Conseguenze.** Sviluppo e CI usano la stessa versione di pnpm, gestita con Corepack. Il lockfile cambia solo con una
-modifica esplicita alle dipendenze.
+**Conseguenze.** Sul mio computer e in CI uso la stessa versione di pnpm, che gestisco con Corepack. Il lockfile cambia solo quando cambio io le dipendenze.
 
-**Rivalutare se.** Il lockfile diventa fonte di conflitti frequenti, oppure serve un gestore con migliore supporto al
-monorepo.
+**Rivalutare se.** Il lockfile mi dà conflitti di continuo, oppure mi serve un gestore che funzioni meglio con i monorepo.
 
 ## D-004 — Ambiente di sviluppo: servizi in Docker (livello 0)
 
-**Contesto.** Il progetto userà MySQL per i dati e Redis per cache e code. L'ambiente deve essere ripetibile sul
-computer di sviluppo e, in seguito, nella CI. Le versioni fluttuanti (`latest`) cambiano senza preavviso.
+**Contesto.** Il progetto usa MySQL per i dati e Redis per la cache e le code (la cache tiene pronti dei dati per non ricalcolarli, le code servono a fare i lavori lenti più tardi). Voglio che l'ambiente sia sempre uguale sul mio computer e, più avanti, nella CI. Le versioni "fluttuanti" (`latest`) cambiano senza avvisare, quindi non mi fido.
 
 **Opzioni valutate.**
-- Database e Redis installati direttamente sul sistema operativo: scartata, dipende dalla macchina.
-- Laravel in un contenitore Docker: scartata per ora, aggiunge un livello tra l'editor e il codice. Si può rivalutare.
-- Immagine con tag generico (`redis:8`, `redis:latest`): scartata, la versione cambia nel tempo.
-- Immagine con patch fissata (all'inizio `redis:8.2.6`): **scelta**, come già fatto per MySQL.
-- Client PHP `phpredis` (estensione in C): scartata per ora, perché richiede l'installazione dell'estensione, che non è presente sull'ambiente di sviluppo.
-- Client PHP `predis` (libreria pura PHP): **scelta**, perché funziona senza compilazioni.
+- Database e Redis installati direttamente nel mio sistema operativo: scartata, dipende dalla macchina.
+- Anche Laravel dentro Docker: scartata per ora, perché aggiunge un passaggio tra l'editor e il codice. Potrei rivederla.
+- Immagine con tag generico (`redis:8`, `redis:latest`): scartata, la versione cambia con il tempo.
+- Immagine con la versione precisa (all'inizio `redis:8.2.6`): **scelta**, come avevo già fatto per MySQL.
+- Client PHP `phpredis` (un'estensione scritta in C): scartata per ora, perché va installata e sul mio ambiente non c'è.
+- Client PHP `predis` (una libreria scritta in PHP): **scelta**, perché funziona senza installare altro.
 
-**Decisione.** Redis gira in Docker con l'immagine `redis:8.2.10`, definita in `compose.yaml`, con la porta
-`6379` legata a `127.0.0.1`, quindi non raggiungibile dalla rete locale, un volume `redis_data` e un healthcheck con `redis-cli ping`.
+**Decisione.** Redis gira in Docker con l'immagine `redis:8.2.10`, scritta in `compose.yaml`. La porta `6379` è legata a `127.0.0.1`: si raggiunge solo dal mio computer, non dalla rete. C'è un volume `redis_data` (dove restano i dati) e un healthcheck con `redis-cli ping` (un controllo che dice se Redis risponde).
 
-Il client PHP usato da Laravel è **predis** (`predis/predis` in `composer.json`, `REDIS_CLIENT=predis` nel `.env`),
-perché il template Laravel usa **phpredis** come default (`REDIS_CLIENT=phpredis`), ma l'estensione non è installata
-sull'ambiente di sviluppo. Predis è una libreria PHP che va aggiunta al progetto con `composer require predis/predis`:
-il template non la include.
+Laravel parla con Redis usando **predis** (`predis/predis` in `composer.json`, `REDIS_CLIENT=predis` nel `.env`). Il template di Laravel usa invece **phpredis** (`REDIS_CLIENT=phpredis`), ma sul mio ambiente l'estensione non c'è. Predis è una libreria PHP che si aggiunge con `composer require predis/predis`: il template non la include.
 
-MySQL gira in Docker con l'immagine `mysql:8.4.13`, con la porta `3307` legata a `127.0.0.1` (per evitare collisioni con un
-MySQL già installato), quindi non raggiungibile dalla rete locale. Ci sono un volume `mysql_data` e un healthcheck con
-`mysqladmin ping`. Laravel gira in locale, fuori da Docker, e si collega ai servizi su `127.0.0.1`.
+MySQL gira in Docker con l'immagine `mysql:8.4.13`. La porta `3307` è legata a `127.0.0.1`, quindi anche questa si raggiunge solo dal mio computer. Ho scelto `3307` per non andare in conflitto con un MySQL già installato. Ci sono un volume `mysql_data` e un healthcheck con `mysqladmin ping`. Laravel gira in locale, fuori da Docker, e si collega ai servizi su `127.0.0.1`.
 
-Le credenziali di sviluppo stanno in `.env` (radice e `backend/`), che non sono tracciati da Git. I file `.env.example`
-documentano le variabili con valori vuoti per le password.
+Le credenziali di sviluppo stanno nei file `.env` (nella radice e in `backend/`). Git non li salva. I file `.env.example` elencano le variabili, ma con le password vuote.
 
-**Conseguenze.** Ogni aggiornamento di Redis o MySQL richiede una modifica esplicita del tag e una verifica dei test.
-Il servizio Redis non ha password: va bene in locale, ma non va esposto in rete.
-Dal 25 novembre 2026 le patch arrivano da Dependabot, con le regole di D-014.
+**Conseguenze.** Per aggiornare Redis o MySQL devo cambiare il tag io e controllare che i test passino. Redis non ha password: in locale va bene, ma non va mai aperto sulla rete. Dal 25 novembre 2026 le patch le propone Dependabot, con le regole di D-014.
 
-**Rivalutare se.** Esce una patch di sicurezza per le versioni in uso, il progetto passa a un ambiente non locale,
-oppure avviare Laravel in locale diventa troppo complicato da mantenere.
+**Rivalutare se.** Esce una patch di sicurezza per le versioni che uso, il progetto passa a un ambiente non locale, oppure far partire Laravel in locale diventa troppo scomodo.
 
-**Nota per il futuro.** phpredis è un'estensione scritta in C e di solito è più veloce di predis. È un candidato per
-un livello di ottimizzazione: la misura va fatta prima con predis e poi con phpredis, con lo stesso carico e gli stessi
-dati, registrando i risultati nella documentazione delle prestazioni.
+**Nota per il futuro.** phpredis è scritto in C e di solito è più veloce di predis. Potrebbe servire in un livello dedicato alle ottimizzazioni. In quel caso misuro prima con predis e poi con phpredis, con lo stesso carico e gli stessi dati, e scrivo i risultati nella documentazione sulle prestazioni.
 
 ## D-005 — Strumenti di qualità del backend (livello 0)
 
-**Contesto.** Il backend deve avere test automatici, formattazione uniforme e analisi statica fin dall'inizio, perché le funzionalità arriveranno su questa base. Il template Laravel porta PHPUnit e Pint, ma nessun analizzatore statico.
+**Contesto.** Il backend deve avere fin dall'inizio tre cose: test automatici, un formato del codice uguale dappertutto e un'analisi statica (un programma che legge il codice e trova errori senza eseguirlo). Le funzioni arriveranno su questa base. Il template di Laravel porta PHPUnit e Pint, ma non un analizzatore statico.
 
 **Opzioni valutate.**
-- Test con PHPUnit diretto: scartata, più verbosa da scrivere e leggere. Pest 5 esegue comunque i test PHPUnit esistenti.
+- Test con PHPUnit diretto: scartata, è più lungo da scrivere e da leggere. Pest 5 esegue comunque i test PHPUnit che esistono già.
 - Test con Pest 5: **scelta**.
-- Formattazione con Pint, preset `laravel`: **scelta**, con la regola `declare_strict_types` aggiunta.
-- Analisi statica con Larastan al livello 5: scartata. Il codice di partenza è minimo, quindi il livello massimo passa senza costo, e alzare il livello più tardi costa di più man mano che il codice cresce.
+- Formattazione con Pint, preset `laravel`: **scelta**, con in più la regola `declare_strict_types`.
+- Analisi statica con Larastan al livello 5: scartata. Ora ho poco codice, quindi anche il livello più alto passa senza fatica. Alzare il livello più tardi costa di più, perché il codice nel frattempo è cresciuto.
 - Analisi statica con Larastan al livello 10: **scelta**.
 
 **Decisione.**
-- Pest 5 (`pestphp/pest` e `pestphp/pest-plugin-laravel`, vincolo `^5.0`), con `"php": "^8.4"` in `composer.json`: Pest 5 richiede PHP 8.4, quindi il requisito del backend è PHP 8.4-8.5.
+- Pest 5 (`pestphp/pest` e `pestphp/pest-plugin-laravel`, versione `^5.0`), con `"php": "^8.4"` in `composer.json`. Pest 5 richiede PHP 8.4, quindi anche il backend richiede PHP 8.4-8.5.
 - Pint con preset `laravel` e regola `declare_strict_types`, in `backend/pint.json`.
-- Larastan al livello 10 in `backend/phpstan.neon`. Regola del progetto: si corregge il codice, non si abbassa il livello.
-- Script Composer `test`, `format`, `format:check`, `analyse` e `check`, che esegue in sequenza formattazione, analisi e test.
+- Larastan al livello 10 in `backend/phpstan.neon`. Regola mia: se c'è un errore, correggo il codice e non abbasso il livello.
+- Script Composer `test`, `format`, `format:check`, `analyse` e `check`. L'ultimo li fa partire in ordine: formattazione, analisi e test.
 
-**Conseguenze.** La CI (issue #8) userà PHP 8.4. `declare_strict_types` aggiunge `declare(strict_types=1)` a ogni file PHP. Il livello 10 va mantenuto anche quando il codice cresce: un errore si corregge nel codice. Lo script `test` pulisce la cache della configurazione prima di eseguire Pest, così i test non girano per errore sul database di sviluppo. Larastan analizza oggi solo `app/` (`paths` in `phpstan.neon`): `routes/`, `config/` e `database/` non sono ancora coperti.
+**Conseguenze.** La CI (issue #8) userà PHP 8.4. `declare_strict_types` aggiunge `declare(strict_types=1)` a ogni file PHP. Il livello 10 va tenuto anche quando il codice cresce: un errore si corregge nel codice. Lo script `test` prima pulisce la cache della configurazione e poi fa partire Pest. Così i test non girano per sbaglio sul database di sviluppo. Oggi Larastan controlla solo `app/` (`paths` in `phpstan.neon`). Le cartelle `routes/`, `config/` e `database/` non sono ancora controllate.
 
-**Punto aperto (chiuso da D-010).** Il database dei test era da decidere al Livello 1. D-010 sceglie MySQL dedicato.
+**Punto aperto (chiuso da D-010).** Il database dei test lo dovevo decidere al Livello 1. D-010 sceglie MySQL dedicato.
 
-**Rivalutare se.** Pest o Larastan cambiano linea di versione in modo incompatibile, oppure il progetto deve supportare PHP 8.3: in quel caso Pest tornerebbe alla linea 4.
+**Rivalutare se.** Pest o Larastan escono con una versione incompatibile con la mia, oppure il progetto deve funzionare con PHP 8.3. In quel caso Pest tornerebbe alla versione 4.
 
 ## D-006 — Linguaggio del frontend (livello 0, frontend)
 
-**Contesto.** Il frontend è stato creato con la variante JavaScript del template React di Vite. L'obiettivo del progetto è approfondire React: rendering, prestazioni, gestione dello stato. Introdurre TypeScript nello stesso momento sposterebbe l'attenzione dal funzionamento di React al linguaggio.
+**Contesto.** Ho creato il frontend con la variante JavaScript del template React di Vite. Lo scopo del progetto è capire meglio React: come disegna la pagina, come resta veloce, come gestisce lo stato. Se imparassi TypeScript nello stesso momento, penserei al linguaggio e non a React.
 
 **Opzioni valutate.**
-- TypeScript fin da subito: scartata per ora, aggiunge configurazione e tipi prima che ci siano funzionalità da tipizzare.
-- JavaScript fino alla fine del Livello 1, poi migrazione a TypeScript: **scelta**.
-- JavaScript senza migrazione prevista: scartata, perderemmo i controlli sui tipi quando il progetto cresce.
+- TypeScript subito: scartata per ora, perché aggiunge configurazione e tipi quando non ho ancora funzioni da descrivere con i tipi.
+- JavaScript fino alla fine del Livello 1, poi passo a TypeScript: **scelta**.
+- JavaScript senza passare a TypeScript: scartata, perderei i controlli sui tipi quando il progetto cresce.
 
-**Decisione.** Il frontend è in JavaScript. La migrazione a TypeScript avviene quando le funzionalità di base del Livello 1 sono complete, prima di iniziare il Livello 2, come lavoro dedicato con una sua issue.
+**Decisione.** Il frontend è in JavaScript. Passo a TypeScript quando le funzioni di base del Livello 1 sono finite e prima di iniziare il Livello 2. Lo faccio come lavoro a parte, con una sua issue.
 
-**Conseguenze.** Fino a quella data il compilatore non controlla i tipi. Per non perdere la documentazione dei dati, la forma delle risposte dell'API va descritta con commenti JSDoc vicino al codice che la usa: alla migrazione quei commenti diventano tipi. Le componenti nuove restano semplici, così la migrazione a TypeScript richiede meno lavoro.
+**Conseguenze.** Fino ad allora nessuno controlla i tipi. Per non perdere la descrizione dei dati, scrivo la forma delle risposte dell'API in commenti JSDoc vicino al codice che le usa. Quando passo a TypeScript, quei commenti diventano tipi. Tengo semplici i componenti nuovi, così il passaggio costa meno lavoro.
 
-**Rivalutare se.** Il frontend cresce più in fretta del previsto, oppure emergono errori di tipo che TypeScript avrebbe evitato.
+**Rivalutare se.** Il frontend cresce più in fretta del previsto, oppure saltano fuori errori di tipo che TypeScript avrebbe evitato.
 
-**Aggiornamento del 12 dicembre 2026.** La strategia della migrazione (versione di TypeScript, ordine delle issue, strumenti) è in D-020 (issue #188).
+**Aggiornamento del 12 dicembre 2026.** La strategia per il passaggio (versione di TypeScript, ordine delle issue, strumenti) è scritta in D-020 (issue #188).
 
 ## D-007 — Strumenti di qualità e test del frontend (livello 0, frontend)
 
-**Contesto.** Il frontend ha bisogno di formattazione uniforme, test automatici e fini di riga coerenti tra le macchine di sviluppo e la CI. Il template Vite non fornisce nessuno di questi strumenti.
+**Contesto.** Il frontend ha bisogno di tre cose: codice formattato sempre allo stesso modo, test automatici e fini di riga uguali sul mio computer e in CI (il fine riga è il carattere che chiude ogni riga: Windows e Linux lo scrivono in modo diverso). Il template di Vite non porta nessuna delle tre.
 
 **Opzioni valutate.**
-- Vitest per i test: **scelta**. Jest scartata: con Jest si configurano due pipeline distinte, una per Vite e una per i test, con molte duplicazioni. Vitest usa la stessa configurazione di `vite.config.js` e la stessa pipeline di trasformazione ([documentazione](https://vitest.dev/guide/why)).
+- Vitest per i test: **scelta**. Jest scartata: con Jest devo configurare due strumenti separati, uno per Vite e uno per i test, e molte cose sono doppie. Vitest usa la stessa configurazione di `vite.config.js` e lo stesso modo di trasformare i file ([documentazione](https://vitest.dev/guide/why)).
 - Testing Library con jsdom per i componenti: **scelta**.
 
 **Decisione.**
-- **Prettier** alla versione esatta `3.9.10`, senza `^`. La [guida di installazione](https://prettier.io/docs/install) consiglia una versione esatta, perché anche una patch di Prettier può cambiare la formattazione. È l'unica dipendenza con versione esatta: le altre usano `^`, perché il lockfile garantisce la riproducibilità.
+- **Prettier** alla versione esatta `3.9.10`, senza `^`. La [guida di installazione](https://prettier.io/docs/install) consiglia la versione esatta, perché anche una patch di Prettier può cambiare la formattazione. È l'unica dipendenza con la versione esatta. Le altre usano `^`, perché il lockfile fa comunque in modo che l'installazione sia sempre la stessa.
 - **Regole di `frontend/.prettierrc`**, confrontate con i [valori di default](https://prettier.io/docs/options):
-  - `semi: false` (default `true`) e `singleQuote: true` (default `false`) cambiano il comportamento predefinito.
-  - `trailingComma: "all"`, `printWidth: 80` ed `endOfLine: "lf"` coincidono con il default.
-  - `endOfLine: "lf"` corrisponde ai fini di riga che `.gitattributes` impone nel repository.
-- **Vitest** con `vitest run` per il comando `test` (una sola esecuzione) e `vitest watch` per `test:watch`. Configurazione in `frontend/vite.config.js`: `environment: 'jsdom'` e `setupFiles` per `src/test/setup.js`.
-- **Testing Library**: i test cercano gli elementi per ruolo con `getByRole`, che la [documentazione](https://testing-library.com/docs/queries/byrole) indica come query preferita perché somiglia all'esperienza dell'utente. Si verifica ciò che l'utente vede, non i dettagli interni dei componenti. Il `cleanup` dopo ogni test sta in `frontend/src/test/setup.js`.
-- **Fini di riga LF**: `.gitattributes` alla radice con `* text=auto eol=lf` e `.editorconfig` con `end_of_line = lf`. La regola era in `backend/.gitattributes` ed è stata spostata alla radice, così vale per tutto il monorepo. Con `text=auto` Git normalizza i file testuali a LF nel repository ([manuale gitattributes](https://git-scm.com/docs/gitattributes)); con `eol=lf` il working tree li riceve con LF.
+  - `semi: false` (default `true`) e `singleQuote: true` (default `false`) sono diverse dal default.
+  - `trailingComma: "all"`, `printWidth: 80` ed `endOfLine: "lf"` sono uguali al default.
+  - `endOfLine: "lf"` va d'accordo con i fini di riga che `.gitattributes` impone nel repository.
+- **Vitest** con `vitest run` per il comando `test` (parte una volta sola) e `vitest watch` per `test:watch`. Configurazione in `frontend/vite.config.js`: `environment: 'jsdom'` e `setupFiles` per `src/test/setup.js`.
+- **Testing Library**: nei test cerco gli elementi per ruolo con `getByRole`. La [documentazione](https://testing-library.com/docs/queries/byrole) la indica come query preferita, perché è vicina a come usa la pagina una persona. Controllo quello che vede l'utente, non come sono fatti dentro i componenti. Il `cleanup` dopo ogni test sta in `frontend/src/test/setup.js`.
+- **Fini di riga LF**: `.gitattributes` nella radice con `* text=auto eol=lf` e `.editorconfig` con `end_of_line = lf`. La regola era in `backend/.gitattributes` e l'ho spostata nella radice, così vale per tutto il monorepo. Con `text=auto` Git salva i file di testo con LF ([manuale gitattributes](https://git-scm.com/docs/gitattributes)). Con `eol=lf` anche la cartella di lavoro li riceve con LF.
 
-**Conseguenze.** Aggiornare Prettier richiede una modifica esplicita della versione e una riformattazione deliberata. Sui file già esistenti con CRLF la normalizzazione si applica con `git add --renormalize .`, come indica il manuale di Git. `pnpm check` esegue lint, controllo di formattazione e test in sequenza.
+**Conseguenze.** Per aggiornare Prettier devo cambiare io la versione e riformattare i file. Per i file che hanno già CRLF uso `git add --renormalize .`, come dice il manuale di Git. `pnpm check` esegue in ordine lint (il controllo delle regole del codice), controllo della formattazione e test.
 
-**Rivalutare se.** Aggiornare a mano la versione esatta di Prettier diventa un peso, oppure Vitest smette di condividere la configurazione di Vite e diventa conveniente tornare a Jest.
+**Rivalutare se.** Aggiornare a mano la versione esatta di Prettier diventa un peso, oppure Vitest smette di usare la configurazione di Vite e conviene tornare a Jest.
 
 ## D-008 — Workflow di CI del frontend (livello 0, frontend)
 
 **Decisione.**
-- Azioni bloccate per commit SHA, con il tag come commento (`actions/checkout` v7.0.1, `pnpm/setup` v3.1.2).
-- Nessun filtro `paths`: il workflow parte su ogni PR. Quando il controllo sarà obbligatorio nel ruleset, una PR senza modifiche a `frontend/` non produrrebbe il controllo richiesto e bloccherebbe il merge. Costo: un run in più sulle PR di sola documentazione.
-- Node 22, major LTS (`runtime: node@22`). Il log di `node --version` mostra la patch installata.
-- Job `frontend`: nome del controllo da richiedere nel ruleset quando sarà obbligatorio. Un nome distinto da quello del backend evita ambiguità in quel momento.
+- Le azioni sono bloccate con lo SHA del commit (un codice che indica una versione precisa), e il tag sta come commento (`actions/checkout` v7.0.1, `pnpm/setup` v3.1.2).
+- Nessun filtro `paths`: il workflow parte su ogni PR. Quando il controllo diventerà obbligatorio nel ruleset (le regole del repository su GitHub), una PR che non tocca `frontend/` non produrrebbe quel controllo e non potrei fare il merge. Costo: un run in più sulle PR di sola documentazione.
+- Node 22, una major LTS (cioè con supporto lungo) (`runtime: node@22`). Nel log, `node --version` mostra la patch installata.
+- Job `frontend`: è il nome del controllo da richiedere nel ruleset quando diventerà obbligatorio. Un nome diverso da quello del backend evita confusione in quel momento.
 
 ## D-009 — Workflow di CI del backend (livello 0, backend)
 
 **Decisione.**
-- Azioni bloccate per commit SHA, come in D-008.
-- Nessun filtro `paths`, per lo stesso motivo di D-008.
-- PHP 8.4, come richiede `composer.json` e Pest 5 (D-005). Coverage disattivato con `coverage: none`: la CI non genera report di copertura.
-- Test su SQLite in memoria (superata da D-010: i test usano MySQL e l'estensione `pdo_mysql`).
-- APP_KEY di test in `phpunit.xml`: i test non la leggono dal `.env`. Il file `.env` deve comunque esistere in CI, perché senza di esso phpdotenv emette un avviso che Pest riporta come warning. Per questo lo step `cp .env.example .env` lo crea prima di `composer check`.
-- Cache di Composer con chiave sull'hash di `composer.lock`.
-- `composer validate --strict` come primo controllo: verifica che `composer.json` sia valido e che il lockfile sia allineato, l'equivalente di `--frozen-lockfile` nel frontend.
-- Job `backend`, distinto da quello del frontend (D-008): nomi unici evitano ambiguità quando i controlli diventano obbligatori nel ruleset.
+- Le azioni sono bloccate con lo SHA del commit, come in D-008.
+- Nessun filtro `paths`, per lo stesso motivo di D-008: il workflow parte su ogni PR.
+- PHP 8.4, perché lo richiedono `composer.json` e Pest 5 (D-005). Ho messo `coverage: none`: la CI non crea il report di copertura dei test.
+- I test giravano su SQLite in memoria, ma ora non è più così (superata da D-010: i test usano MySQL e l'estensione `pdo_mysql`).
+- La APP_KEY di test sta in `phpunit.xml`, quindi i test non la leggono dal `.env`. Però il file `.env` deve esistere anche in CI: senza, phpdotenv (la libreria che legge il `.env`) dà un avviso e Pest lo mostra come warning. Per questo lo step `cp .env.example .env` crea il file prima di `composer check`.
+- La cache di Composer usa come chiave l'hash di `composer.lock` (un codice che cambia quando cambia il file).
+- Come primo controllo c'è `composer validate --strict`: guarda che `composer.json` sia valido e che il lockfile sia aggiornato rispetto a `composer.json`. È come `--frozen-lockfile` nel frontend.
+- Il job si chiama `backend`, diverso da quello del frontend (D-008). Nomi diversi evitano confusione quando i controlli diventeranno obbligatori nel ruleset.
 
 ## D-010 — Database dei test: MySQL (livello 1)
 
