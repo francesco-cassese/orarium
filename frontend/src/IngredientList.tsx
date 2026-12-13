@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react'
-import fetchIngredients from './api/ingredients.js'
+import fetchIngredients, { type Ingredient } from './api/ingredients.js'
 import formatPrice from './utils/formatPrice.js'
 import formatUnit from './utils/formatUnit.js'
 import Pagination from './Pagination.jsx'
 
+// Gli stati possibili dell'elenco: in caricamento, pronto o in errore.
+type Status = 'loading' | 'ready' | 'error'
+
 function IngredientList() {
   const [search, setSearch] = useState('')
-  const [ingredients, setIngredients] = useState([])
+  const [ingredients, setIngredients] = useState<Ingredient[]>([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1 })
-  const [status, setStatus] = useState('loading')
+  const [status, setStatus] = useState<Status>('loading')
   const [page, setPage] = useState(1)
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
