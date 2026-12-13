@@ -1,12 +1,17 @@
-/**
- * @param {Object} props
- * @param {number} props.currentPage Pagina corrente (da 1).
- * @param {number} props.lastPage Numero dell'ultima pagina disponibile.
- * @param {(page: number) => void} props.onPageChange Chiamata al clic su Indietro con il numero
- *   della pagina precedente (currentPage - 1) e al clic su Avanti con il numero della pagina
- *   successiva (currentPage + 1).
- */
-function Pagination({ currentPage, lastPage, onPageChange }) {
+interface PaginationProps {
+  /** Pagina corrente (da 1). */
+  currentPage: number
+  /** Numero dell'ultima pagina disponibile. */
+  lastPage: number
+  /**
+   * Chiamata al clic su Indietro con il numero della pagina precedente
+   * (currentPage - 1) e al clic su Avanti con il numero della pagina
+   * successiva (currentPage + 1).
+   */
+  onPageChange: (page: number) => void
+}
+
+function Pagination({ currentPage, lastPage, onPageChange }: PaginationProps) {
   return (
     <nav aria-label="Paginazione">
       <p>
