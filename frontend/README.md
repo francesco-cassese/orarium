@@ -44,16 +44,18 @@ Dalla cartella `frontend/`:
 - `pnpm format:check`: verifica la formattazione senza modificare i file.
 - `pnpm test`: esegue i test una volta sola con Vitest.
 - `pnpm test:watch`: esegue i test e li rilancia quando cambiano i file.
-- `pnpm check`: esegue in sequenza lint, controllo della formattazione e test. È il controllo da lanciare prima di aprire una pull request.
+- `pnpm typecheck`: controlla i tipi con TypeScript (`tsc --noEmit`), senza creare file.
+- `pnpm check`: esegue in sequenza lint, controllo della formattazione, controllo dei tipi e test. È il controllo da lanciare prima di aprire una pull request.
 
 ## Struttura
 
-- `src/`: codice dell'applicazione. I test stanno accanto al file che verificano, con suffisso `.test.jsx` (ad esempio `App.test.jsx` per `App.jsx`). Vitest li riconosce dal nome.
-- `src/test/setup.js`: configurazione dei test, eseguita prima di ogni file di test.
+- `src/`: codice dell'applicazione. I test stanno accanto al file che verificano, con suffisso `.test.tsx` (ad esempio `App.test.tsx` per `App.tsx`) o `.test.ts` se il file non ha JSX. Vitest li riconosce dal nome.
+- `src/test/setup.ts`: configurazione dei test, eseguita prima di ogni file di test.
 - `src/styles/main.scss`: gli stili dell'applicazione. Importa solo le parti di Bootstrap usate (D-002). Gli avvisi di deprecazione di Sass causati da Bootstrap 5.3 sono silenziati in `vite.config.js`, vedi D-002.
-- `src/api/`: le chiamate all'API del backend, con la forma delle risposte descritta in JSDoc (D-006).
+- `src/api/`: le chiamate all'API del backend, con la forma delle risposte descritta dai tipi di TypeScript (D-006, D-020).
 - `src/utils/`: funzioni semplici condivise, come `formatPrice` (da centesimi a euro) e `formatUnit` (mostra `pc` come `pz`).
 - `public/`: file statici serviti così come sono.
+- `tsconfig.json`: configurazione di TypeScript.
 - `eslint.config.js`: configurazione di ESLint.
 - `vite.config.js`: configurazione di Vite. Contiene anche la configurazione di Vitest, nella sezione `test`.
 - `.prettierrc`: regole di formattazione di Prettier.
