@@ -40,10 +40,10 @@ Le rotte sono in `backend/routes/api.php`. Gli esempi con «(route)» vengono da
 
 ## Codice frontend
 
-- **Componenti**: PascalCase, un componente per file, con file `.jsx` dello stesso nome. Esempio: `App.jsx` in `frontend/src/` (codice).
-- **Test**: accanto al file, con nome `<Nome>.test.jsx`, con Vitest (D-007). Esempio: `App.test.jsx` (codice).
+- **Componenti**: PascalCase, un componente per file, con file `.tsx` dello stesso nome. Esempio: `App.tsx` in `frontend/src/` (codice).
+- **Test**: accanto al file, con nome `<Nome>.test.tsx` (`<Nome>.test.ts` se il file non ha JSX), con Vitest (D-007). Esempio: `App.test.tsx` (codice).
 - **Hook**: `use<Nome>`. Nessun esempio ancora.
 - **Stili**: file `*.module.scss` (D-002). Nessun esempio ancora.
-- **Campi dell'API**: nel frontend si scrivono con gli stessi nomi con cui li manda l'API, in snake_case, senza convertirli in camelCase. Esempio: `ingredient.price_cents` in `frontend/src/IngredientList.jsx` (codice). Una conversione è codice in più da mantenere e da misurare. Il costo: nel JSX compaiono nomi che non seguono lo stile abituale di JavaScript.
-- **Forma delle risposte**: descritta con commenti JSDoc vicino al codice che la usa, finché non c'è TypeScript (D-006).
-- **Cartelle**: per tipo, dentro `frontend/src/`. Le chiamate all'API stanno in `src/api/` (esempio: `ingredients.js`), le funzioni semplici condivise in `src/utils/` (esempi: `formatPrice.js`, `formatUnit.js`). Le cartelle per funzionalità (`features/`) si rivalutano dal Livello 2.
+- **Campi dell'API**: nel frontend si scrivono con gli stessi nomi con cui li manda l'API, in snake_case, senza convertirli in camelCase. Esempio: `ingredient.price_cents` in `frontend/src/IngredientList.tsx` (codice). Una conversione è codice in più da mantenere e da misurare. Il costo: nel JSX compaiono nomi che non seguono lo stile abituale di JavaScript.
+- **Forma delle risposte**: descritta con i tipi di TypeScript, vicino al codice che la usa. Esempio: `Ingredient` e `IngredientPage` in `frontend/src/api/ingredients.ts` (D-006, D-020). Il corpo di `response.json()` non viene controllato a runtime.
+- **Cartelle**: per tipo, dentro `frontend/src/`. Le chiamate all'API stanno in `src/api/` (esempio: `ingredients.ts`), le funzioni semplici condivise in `src/utils/` (esempi: `formatPrice.ts`, `formatUnit.ts`). Le cartelle per funzionalità (`features/`) si rivalutano dal Livello 2.
