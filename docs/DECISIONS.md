@@ -120,6 +120,8 @@ Le credenziali di sviluppo stanno nei file `.env` (nella radice e in `backend/`)
 
 **Aggiornamento del 12 dicembre 2026.** La strategia per il passaggio (versione di TypeScript, ordine delle issue, strumenti) è scritta in D-020 (issue #188).
 
+**Aggiornamento del 20 dicembre 2026 (issue #210).** I file di `frontend/src` sono tutti `.ts` e `.tsx`, e ho tolto `allowJs`. Cosa ho fatto è scritto in D-020.
+
 ## D-007 — Strumenti di qualità e test del frontend (livello 0, frontend)
 
 **Contesto.** Il frontend ha bisogno di tre cose: codice formattato sempre allo stesso modo, test automatici e fini di riga uguali sul mio computer e in CI (il fine riga è il carattere che chiude ogni riga: Windows e Linux lo scrivono in modo diverso). Il template di Vite non porta nessuna delle tre.
@@ -565,6 +567,25 @@ Modo di migrare:
 - Perché `mockedFetch` deve essere una funzione e non una costante in cima al file: è un mio ragionamento e non l'ho provato.
 - Cosa dice `tsc` se non scrivo il tipo di `ingredients`.
 - Perché `pnpm format` ha riscritto `IngredientList.test.jsx` senza che Git vedesse una modifica: penso ai fine riga, ma non l'ho verificato.
+
+**Aggiornamento del 20 dicembre 2026 (issue #210).** Ultima issue della migrazione: ho tolto `allowJs` e ho aggiornato la documentazione.
+
+**Decisione.**
+- Ho tolto la riga `"allowJs": true` da `tsconfig.json`, e non ho scritto `"allowJs": false`. La pagina di TSConfig dice che `allowJs` è `false` di default, a meno che `checkJs` sia acceso, e `checkJs` è spento. `include: ["src"]` non cambia: in `src` ci sono solo file `.ts` e `.tsx`.
+- `vite.config.js` e `eslint.config.js` restano JavaScript. Stanno fuori da `include`, quindi `tsc` non li guarda.
+- Ho aggiornato `docs/CONVENTIONS.md`, `frontend/README.md` e la riga sul linguaggio in `docs/levels/01-ingredienti.md`. Nel README mancavano `pnpm typecheck` e `tsconfig.json` dall'issue 2, e li ho aggiunti. D-006 ha una riga di aggiornamento.
+- Non ho cambiato i nomi dei test nella tabella «Test» del documento del Livello 1, né le decisioni vecchie, per esempio D-007 (`src/test/setup.js`) e D-015 (`Pagination.test.jsx`): nominano i file com'erano quando le ho scritte.
+
+**Conseguenze.**
+- Se metto un file `.js` o `.jsx` in `src`, importarlo da un file TypeScript dà un errore di `tsc`.
+- Il codice dell'applicazione è tutto TypeScript. I due file di configurazione restano JavaScript.
+
+**Provato il 20 dicembre 2026.** Dopo aver tolto `allowJs`, `pnpm check` è passato (lint, formattazione, `tsc` e 25 test), e anche `pnpm build`. Poi ho fatto una prova: un file `src/prova.js` con `export const a = 1;` e un file `src/uso.ts` che lo importa con `./prova.js`. `tsc` ha dato `TS7016` («Could not find a declaration file for module './prova.js'») ed exit 2. Il primo tentativo l'avevo fatto con `prova.ts` al posto di `uso.ts`: `tsc` ha dato `TS2459` («declares 'a' locally, but it is not exported»), che non riguarda `allowJs`. Ho cancellato i file e `pnpm typecheck` è tornato a exit 0.
+
+**Non verificato dopo l'issue 6.**
+- Perché con `prova.ts` è uscito `TS2459`: penso che `./prova.js` abbia trovato `prova.ts`, cioè il file stesso, ma non l'ho verificato.
+- Se la prova con `prova.js` e `uso.ts` avrebbe dato un errore diverso con `allowJs` acceso: non l'ho provata prima di toglierlo.
+- Se nel repo restano altri riferimenti a JavaScript o a JSDoc: ho cercato nei file `.md` e `.json`, non in tutti i file.
 
 ## Registro
 
