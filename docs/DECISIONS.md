@@ -432,11 +432,11 @@ Decisa il 10 dicembre 2026 (issue #176) e messa in produzione lo stesso giorno.
 
 Decisa il 12 dicembre 2026 (issue #188). Questa decisione non cambia il codice: elenca le issue della migrazione, che vengono dopo.
 
-**Contesto.** D-006 prevede la migrazione dopo il Livello 1 e prima del Livello 2. Il Livello 1 è chiuso (tag `level-01-optimized`, rilascio `v0.1.0`) e il primo deploy è fatto (D-016). Il frontend ha 7 file di codice in `frontend/src` (226 righe: `main.jsx`, `App.jsx`, `IngredientList.jsx`, `Pagination.jsx`, `api/ingredients.js`, `utils/formatPrice.js`, `utils/formatUnit.js`), 4 file di test (479 righe) e `test/setup.js`. I tipi dei dati sono già scritti come commenti JSDoc, come prevedeva D-006: `Ingredient` e `IngredientPage` in `api/ingredients.js`. I pacchetti `@types/react` e `@types/react-dom` sono già tra le dipendenze di sviluppo. `pnpm check` esegue lint, controllo della formattazione e test, e la CI esegue `pnpm check` e `pnpm build` (D-008). Nel laboratorio ho studiato TypeScript in 18 lezioni, fino al tipo `unknown`, e ho migrato di prova `formatUnit.js` in una cartella fuori dai repository.
+**Contesto.** D-006 prevede la migrazione dopo il Livello 1 e prima del Livello 2. Il Livello 1 è chiuso (tag `level-01-optimized`, rilascio `v0.1.0`) e il primo deploy è fatto (D-016). Il frontend ha 7 file di codice in `frontend/src` (226 righe: `main.jsx`, `App.jsx`, `IngredientList.jsx`, `Pagination.jsx`, `api/ingredients.js`, `utils/formatPrice.js`, `utils/formatUnit.js`), 4 file di test (479 righe) e `test/setup.js`. I tipi dei dati li ho già scritti come commenti JSDoc, come prevedeva D-006: `Ingredient` e `IngredientPage` in `api/ingredients.js`. I pacchetti `@types/react` e `@types/react-dom` sono già tra le dipendenze di sviluppo. `pnpm check` esegue lint, controllo della formattazione e test, e la CI esegue `pnpm check` e `pnpm build` (D-008). Nel laboratorio ho studiato TypeScript in 18 lezioni, fino al tipo `unknown`, e ho migrato di prova `formatUnit.js` in una cartella fuori dai repository.
 
 **Cosa ho verificato il 12 dicembre 2026.**
 - Su npm `typescript@latest` è la 7.0.2. Le versioni 6.x sono la 6.0.2 e la 6.0.3.
-- `typescript-eslint` 8.75.0 dichiara `typescript >=4.8.4 <6.1.0` e `eslint` `^8.57.0 || ^9.0.0 || ^10.0.0`: l'ESLint del progetto (10.x) rientra. La pagina «Dependency Versions» di `typescript-eslint` dà lo stesso intervallo per TypeScript e non nomina la versione 7.
+- `typescript-eslint` 8.75.0 dichiara `typescript >=4.8.4 <6.1.0` e `eslint` `^8.57.0 || ^9.0.0 || ^10.0.0`: l'ESLint del progetto (10.x) è dentro questi limiti. La pagina «Dependency Versions» di `typescript-eslint` dà lo stesso intervallo per TypeScript e non nomina la versione 7.
 - La configurazione di ESLint di oggi legge solo i file `**/*.{js,jsx}`.
 - La pagina di TSConfig su `allowJs` dice che l'opzione «can be used as a way to incrementally add TypeScript files into JS projects by allowing the `.ts` and `.tsx` files to live along-side existing JavaScript files».
 - La guida di Vite («env and mode», sezione «IntelliSense for TypeScript») descrive un file `vite-env.d.ts` in `src` che estende `ImportMetaEnv`, e avverte che un `import` in quel file rompe l'estensione dei tipi.
@@ -449,13 +449,13 @@ Versione di TypeScript:
 - 6.0.x con `typescript-eslint`: **scelta**.
 
 Modo di migrare:
-- Tutto in una pull request: scartata. I file da migrare hanno circa 700 righe in tutto, oltre le 400 che il [flusso di lavoro](WORKFLOW.md) indica per una PR, e rinomina e tipi starebbero nello stesso diff.
+- Tutto in una pull request: scartata. I file da migrare hanno circa 700 righe in tutto, oltre le 400 che il [flusso di lavoro](WORKFLOW.md) indica per una PR, e rinomina e tipi starebbero nello stesso diff (l'elenco delle righe cambiate).
 - Un file alla volta, subito: scartata. I file dipendono l'uno dall'altro, e senza gli strumenti pronti il primo `.ts` non verrebbe controllato.
 - Prima gli strumenti, poi i file, da quelli senza dipendenze a quelli che ne hanno, con `.js` e `.ts` insieme grazie a `allowJs`: **scelta**.
 
 **Decisione.**
-- TypeScript 6.0.x, con la versione fissata. In `dependabot.yml` un `ignore` sulla major di `typescript`, come D-014 fa per MySQL e Redis. Si passa alla 7 in un'issue a parte, quando `typescript-eslint` la dichiara supportata.
-- `strict` acceso fin dal primo `tsconfig`: il codice è poco e non ho codice da proteggere con un'attivazione graduale.
+- TypeScript 6.0.x, con la versione fissata. In `dependabot.yml` un `ignore` sulla major di `typescript`, come D-014 fa per MySQL e Redis. Passo alla 7 in un'issue a parte, quando `typescript-eslint` la dichiara supportata.
+- `strict` (il controllo più severo dei tipi) acceso fin dal primo `tsconfig`: il codice è poco e non ho codice da proteggere con un'attivazione graduale.
 - `allowJs` acceso durante la migrazione e tolto nell'ultima issue.
 - Il controllo dei tipi è un passo di `pnpm check`, quindi della CI, separato dalla build: non so se `vite build` controlla i tipi.
 - `typescript-eslint` per i file `.ts` e `.tsx`, con la configurazione della sua guida «Getting Started».
@@ -482,49 +482,61 @@ Modo di migrare:
 
 **Rivalutare se.** `typescript-eslint` dichiara il supporto a TypeScript 7 (e si passa alla 7), oppure tenere insieme `.js` e `.ts` crea più problemi di quelli che risolve.
 
-**Aggiornamento del 12 dicembre 2026 (issue #192).** Gli strumenti sono installati. Quello che ho letto e scelto:
+**Aggiornamento del 12 dicembre 2026 (issue #192).** Ho installato gli strumenti.
 
-- **Vite non controlla i tipi.** La guida di Vite (sezione «TypeScript» di «Features») dice: «Vite only performs transpilation on `.ts` files and does **NOT** perform type checking». Con `vite build` non l'ho provato. Il controllo è `tsc --noEmit`, nello script `typecheck`, e `pnpm check` lo esegue prima dei test.
+**Decisione.**
+- **Vite non controlla i tipi.** La guida di Vite (sezione «TypeScript» di «Features») dice: «Vite only performs transpilation on `.ts` files and does **NOT** perform type checking». Quindi il controllo è `tsc --noEmit`, nello script `typecheck`, e `pnpm check` lo esegue prima dei test.
 - **Versioni.** TypeScript 6.0.3, esatta (`-E`), e `typescript-eslint` `^8.75.0`.
-- **`tsconfig.json`.** `strict`, `allowJs`, `noEmit` e `include: ["src"]` vengono da questa decisione. `isolatedModules: true` e `skipLibCheck: true` vengono dalla guida di Vite, e `types: ["vite/client"]` dalla sezione «Client Types» della stessa guida. `target` (`ES2023`), `lib` (`["ES2023", "DOM"]`), `module` (`ESNext`), `moduleResolution` (`bundler`) e `jsx` (`react-jsx`) vengono dal template `template-react-ts` di Vite (la copia che ho letto il 1 dicembre 2026). `checkJs` resta spento: i file `.js` e `.jsx` si possono importare ma non vengono controllati.
-- **Il template di Vite non ha `strict`**, e in TypeScript 6.0 `strict` è acceso di default e `types` parte vuoto (annuncio di TypeScript 6.0: «`strict` is now `true` by default», «the default `types` value will be `[]`»). Scrivo `strict` lo stesso, perché il file lo dica senza conoscere i default, e `types` serve per `import.meta.env`.
-- **`src/vite-env.d.ts`** dichiara `VITE_API_BASE_URL` come `string`. Provato con un file `.ts` che la assegnava a un `number`: TypeScript ha dato errore, poi ho cancellato il file.
-- **`typescript-eslint`.** Un blocco `**/*.{ts,tsx}` in `eslint.config.js` con le regole `recommended` di ESLint e di `typescript-eslint`, più `react-hooks` e `react-refresh` come per i `.js` e i `.jsx`. La guida non dice come affiancarlo a un blocco già esistente: la scelta è mia. Provato con un file `.tsx` con due errori voluti (un Hook chiamato dentro una condizione e un `any`): ESLint li ha segnalati tutti e due. Il blocco dei `.js` e dei `.jsx` non è cambiato.
+- **`tsconfig.json`.** `strict`, `allowJs`, `noEmit` e `include: ["src"]` vengono da questa decisione. `isolatedModules: true` e `skipLibCheck: true` vengono dalla guida di Vite, e `types: ["vite/client"]` dalla sezione «Client Types» della stessa guida. `target` (`ES2023`), `lib` (`["ES2023", "DOM"]`), `module` (`ESNext`), `moduleResolution` (`bundler`) e `jsx` (`react-jsx`) vengono dal template `template-react-ts` di Vite (la copia che ho letto il 1 dicembre 2026).
+- **Il template di Vite non ha `strict`**, e in TypeScript 6.0 `strict` è acceso di default e `types` parte vuoto (annuncio di TypeScript 6.0: «`strict` is now `true` by default», «the default `types` value will be `[]`»). Scrivo `strict` lo stesso, così il file lo dice senza che serva conoscere i default, e `types` serve per `import.meta.env`.
+- **`src/vite-env.d.ts`** dichiara `VITE_API_BASE_URL` come `string`.
+- **`typescript-eslint`.** Un blocco `**/*.{ts,tsx}` in `eslint.config.js` con le regole `recommended` di ESLint e di `typescript-eslint`, più `react-hooks` e `react-refresh` come per i `.js` e i `.jsx`. La guida non dice come affiancarlo a un blocco già esistente: la scelta è mia.
 - **Dependabot.** Un `ignore` sulla major di `typescript` per `/frontend`.
+
+**Conseguenze.**
+- `checkJs` resta spento: i file `.js` e `.jsx` si possono importare ma non vengono controllati.
+- Il blocco di ESLint per i `.js` e i `.jsx` non è cambiato.
+
+**Provato il 12 dicembre 2026.**
+- `src/vite-env.d.ts`: con un file `.ts` che assegnava `VITE_API_BASE_URL` a un `number`, TypeScript ha dato errore. Poi ho cancellato il file.
+- `typescript-eslint`: con un file `.tsx` con due errori voluti (un Hook di React chiamato dentro una condizione e un `any`), ESLint li ha segnalati tutti e due.
 
 **Non verificato dopo l'issue 2.**
 - Se `vite build` fallisce con un errore di tipo: la guida dice di no, non l'ho provato.
 - Se Dependabot lascia davvero fuori la 7: lo vedrò al primo giro mensile.
 - Cosa succede quando esce una TypeScript 6.1: l'`ignore` toglie solo la major, quindi Dependabot la proporrebbe nel gruppo `minor-and-patch`, mentre `typescript-eslint` 8.75.0 dichiara `typescript` `<6.1.0`. L'intervallo si può escludere anche con `versions`, che la pagina delle opzioni di Dependabot descrive.
 
-**Aggiornamento del 13 dicembre 2026 (issue #199).** `formatUnit`, `formatPrice` e `fetchIngredients` sono diventati file `.ts`, uno per commit, con i tipi scritti nel codice al posto dei `@param {…}`, `@returns {…}` e `@typedef` del JSDoc. Le descrizioni in italiano sono rimaste come commento. Quello che ho visto e scelto:
+**Aggiornamento del 13 dicembre 2026 (issue #199).** `formatUnit`, `formatPrice` e `fetchIngredients` sono diventati file `.ts`, uno per commit, con i tipi scritti nel codice al posto dei `@param {…}`, `@returns {…}` e `@typedef` del JSDoc. Le descrizioni in italiano sono rimaste come commento.
 
-- **Gli import con `.js` reggono.** `IngredientList.jsx` importa i tre file con l'estensione `.js` (`./api/ingredients.js`, `./utils/formatPrice.js`, `./utils/formatUnit.js`) e il test `ingredients.test.js` importa `./ingredients.js`. Dopo il rinomino in `.ts`, `vite build` e Vitest li trovano lo stesso. Per TypeScript, la pagina «Modules - Reference» (sezione «File extension substitution») dice: «TypeScript can resolve to a `.ts` or `.d.ts` file even if the module specifier explicitly uses a `.js` file extension». È una regola sulla risoluzione dei tipi: da noi i file che importano sono `.js` e `.jsx` e non vengono controllati (`checkJs` è spento), e Vite non controlla i tipi, quindi la regola non basta a spiegare perché build e test funzionano. Per Vite e Vitest non ho trovato niente nella guida «Features»: ho solo osservato che funziona.
-- **`response.json()` è `any`.** Passando il mouse su `json` in VS Code il tooltip dice `(method) Body.json(): Promise<any>`. Ho scelto l'asserzione `as IngredientPage`, in un solo punto e con un commento. Un controllo a runtime partendo da `unknown` cambierebbe il comportamento, perché oggi `body.data` e `body.meta` non vengono controllati, e l'issue non vuole cambi di comportamento. Non l'ho fatto: il corpo della risposta non è controllato.
-- **Un errore che il JSDoc non vedeva.** `params.append('page', page)` passava un numero a un parametro che vuole una stringa, e TypeScript ha dato `TS2345`. Ora è `String(page)`. I test controllano l'URL (`page=2` e `page=1`) e passano senza modifiche.
+**Decisione.**
+- **`response.json()` è `any`.** Passando il mouse su `json` in VS Code il tooltip dice `(method) Body.json(): Promise<any>`. Ho scelto l'asserzione `as IngredientPage`, in un solo punto e con un commento. Un controllo a runtime partendo da `unknown` cambierebbe il comportamento, perché oggi `body.data` e `body.meta` non vengono controllati, e l'issue non vuole cambi di comportamento. Non l'ho fatto.
 - **`interface` per `Ingredient` e `IngredientPage`,** con `unit` limitato a `g`, `kg`, `ml`, `l` e `pc`. Nel progetto non c'è una regola su `type` e `interface`: ho seguito l'euristica del Handbook («usa `interface` finché non hai bisogno di funzionalità di `type`»). `formatUnit` accetta `string`, come diceva il JSDoc.
-- **I punti lasciati aperti dopo l'issue 2.** (1) Un errore di tipo voluto (`export const numero: number = 'testo'`, commit `f5e8681`, su una pull request in bozza chiusa senza unirla) ha fatto fallire la Frontend CI nel passo `pnpm check`, con `TS2322` ed exit 2 (run 49040352565). (2) Dopo l'unione del `dependabot.yml`, Dependabot ha aperto le pull request #194, #195, #196 e #197 e nessuna riguardava `typescript`. La #197 ha invece aggiornato `prettier`, che è fissato in modo esatto, quindi le versioni esatte vengono aggiornate. Non ho provato a togliere l'`ignore` per vedere se la 7 sarebbe comparsa.
+
+**Conseguenze.**
+- Il corpo della risposta non è controllato a runtime.
+
+**Provato il 13 dicembre 2026.**
+- **Gli import con `.js` reggono.** `IngredientList.jsx` importa i tre file con l'estensione `.js` (`./api/ingredients.js`, `./utils/formatPrice.js`, `./utils/formatUnit.js`) e il test `ingredients.test.js` importa `./ingredients.js`. Dopo il rinomino in `.ts`, `vite build` e Vitest li trovano lo stesso. Per TypeScript, la pagina «Modules - Reference» (sezione «File extension substitution») dice: «TypeScript can resolve to a `.ts` or `.d.ts` file even if the module specifier explicitly uses a `.js` file extension». È una regola su come TypeScript trova i tipi. Da me i file che importano sono `.js` e `.jsx` e non vengono controllati (`checkJs` è spento), e Vite non controlla i tipi: quindi la regola non basta a spiegare perché build e test funzionano. Per Vite e Vitest non ho trovato niente nella guida «Features»: ho solo osservato che funziona.
+- **Un errore che il JSDoc non vedeva.** `params.append('page', page)` passava un numero a un parametro che vuole una stringa, e TypeScript ha dato `TS2345`. Ora è `String(page)`. I test controllano l'URL (`page=2` e `page=1`) e passano senza modifiche.
+- **I punti rimasti aperti dopo l'issue 2.** (1) Un errore di tipo voluto (`export const numero: number = 'testo'`, commit `f5e8681`, su una pull request in bozza chiusa senza unirla) ha fatto fallire la Frontend CI nel passo `pnpm check`, con `TS2322` ed exit 2 (run 49040352565). (2) Dopo l'unione del `dependabot.yml`, Dependabot ha aperto le pull request #194, #195, #196 e #197 e nessuna riguardava `typescript`. La #197 ha invece aggiornato `prettier`, che è fissato in modo esatto, quindi le versioni esatte vengono aggiornate. Non ho provato a togliere l'`ignore` per vedere se la 7 sarebbe comparsa.
 
 **Non verificato dopo l'issue 3.**
 - Se `vite build` fallisce con un errore di tipo: la CI si ferma prima, a `tsc`.
 - Cosa succede quando esce TypeScript 6.1.
-- Il corpo della risposta non è controllato a runtime.
 
 **Aggiornamento del 13 dicembre 2026 (issue #201).** `Pagination`, `IngredientList`, `App` e `main` sono diventati file `.tsx`, uno per commit.
 
 **Decisione.**
-
-- `Pagination`: le props sono descritte da un'`interface` (`PaginationProps`) con i commenti `/** … */` sopra i campi, come nell'esempio di «Using TypeScript» di React. Le descrizioni in italiano del JSDoc sono rimaste.
+- `Pagination`: le props (i dati che il componente riceve) sono descritte da un'`interface` (`PaginationProps`) con i commenti `/** … */` sopra i campi, come nell'esempio di «Using TypeScript» di React. Le descrizioni in italiano del JSDoc sono rimaste.
 - `IngredientList`: `useState<Ingredient[]>([])`, con il tipo importato da `api/ingredients.ts` (`import … { type Ingredient }`), e `type Status = 'loading' | 'ready' | 'error'` per lo stato della richiesta, come fa la pagina di React per le unioni di stringhe.
 - `App`: solo il rinomino.
 - `main`: asserzione non-null (`!`) su `document.getElementById('root')`, perché il `div#root` è in `index.html` e perché la pagina di `createRoot` dice che con `null` React dà già l'errore «Target container is not a DOM element». `index.html` ora carica `/src/main.tsx`.
 
 **Conseguenze.**
-
 - L'asserzione non-null non cambia il codice che gira. Se qualcuno cambiasse l'id in `index.html`, TypeScript non se ne accorgerebbe e l'errore verrebbe da React all'avvio.
 - Con `status` come unione, un errore di battitura in un confronto è un errore di `tsc`.
 
-**Provato il 13 dicembre 2026.** Dopo ogni file `pnpm check` è passato (25 test). Dopo il rinomino di `IngredientList`, `useState([])` dava cinque errori (`TS2345` e quattro `TS2339`) con una sola causa: da `[]` TypeScript ricava `never[]`. Gli altri `useState` non davano errore, perché il tipo si ricava dal valore iniziale. Con un errore di battitura voluto (`'redy'`) `tsc` ha dato `TS2367`. In `main`, `document.getElementById('root')` è `HTMLElement | null` e `createRoot` non accetta `null` (`TS2345`). Dopo il rinomino in `.tsx`, build e Vitest trovano `./Pagination.jsx` e `./App.jsx`, e la build è passata anche con `index.html` che puntava ancora a `/src/main.jsx`, un file che non c'era più. Le build dopo `Pagination`, `App` e `main` hanno dato lo stesso nome di file JavaScript, con lo stesso hash, della build dopo l'issue 3: un indizio che il risultato non cambia, non una prova. `tsc` accetta l'import di `./styles/main.scss`. Ho avviato Docker, il backend e `pnpm dev`: l'elenco (400 pagine: 20.000 righe del seeder, 50 per pagina) e il paginatore funzionano, senza errori.
+**Provato il 13 dicembre 2026.** Dopo ogni file `pnpm check` è passato (25 test). Dopo il rinomino di `IngredientList`, `useState([])` dava cinque errori (`TS2345` e quattro `TS2339`) con una sola causa: da `[]` TypeScript ricava `never[]` (una lista che non può contenere niente). Gli altri `useState` non davano errore, perché il tipo si ricava dal valore iniziale. Con un errore di battitura voluto (`'redy'`) `tsc` ha dato `TS2367`. In `main`, `document.getElementById('root')` è `HTMLElement | null` e `createRoot` non accetta `null` (`TS2345`). Dopo il rinomino in `.tsx`, build e Vitest trovano `./Pagination.jsx` e `./App.jsx`, e la build è passata anche con `index.html` che puntava ancora a `/src/main.jsx`, un file che non c'era più. Le build dopo `Pagination`, `App` e `main` hanno dato lo stesso nome di file JavaScript, con lo stesso hash, della build dopo l'issue 3: un indizio che il risultato non cambia, non una prova. `tsc` accetta l'import di `./styles/main.scss`. Ho avviato Docker, il backend e `pnpm dev`: l'elenco (400 pagine: 20.000 righe del seeder, 50 per pagina) e il paginatore funzionano, senza errori.
 
 **Non verificato dopo l'issue 4.** Cosa vedrebbe `tsc` se `status` fosse una `string`. Perché `tsc` accetta l'import dello SCSS e perché Vite risolve `.jsx` verso `.tsx`. Il server di sviluppo con i file `.tsx` l'ho provato a mano una volta, non in CI.
 
