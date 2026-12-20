@@ -104,7 +104,7 @@ Non ho trovato test per:
 - Il pulsante Indietro si disabilitava con `=== 1`, a differenza di Avanti dopo la #96. Corretto dopo la chiusura del livello, con `<= 1` e un test (#141); non era raggiungibile dall'interfaccia.
 - I pulsanti del paginatore non hanno uno stile mio. Il paginatore è stato messo in un `<nav aria-label="Paginazione">` dopo la chiusura del livello (#143, D-015); non l'ho provato con uno screen reader.
 - Prima di un deploy vanno ancora verificati il CORS e la licenza, e non ci sono `composer audit` e `pnpm audit` nei workflow.
-- Il linguaggio del frontend resta JavaScript: D-006 (TypeScript) è da rivalutare.
+- Alla chiusura del livello il frontend era in JavaScript. L'ho migrato a TypeScript dopo la chiusura (D-006, D-020).
 
 ## Prossimo livello
 
