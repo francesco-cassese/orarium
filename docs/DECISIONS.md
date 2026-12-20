@@ -164,135 +164,132 @@ Le credenziali di sviluppo stanno nei file `.env` (nella radice e in `backend/`)
 
 ## D-010 — Database dei test: MySQL (livello 1)
 
-**Contesto.** Il template Laravel esegue i test su SQLite in memoria (D-009). Il progetto usa MySQL 8.4 in sviluppo
-(D-004), ed è il motore previsto anche in produzione. Tipi di dati, collation, vincoli e funzioni SQL non coincidono tra i due motori: un test che
-passa su SQLite può fallire su MySQL. La scelta del database dei test era rimandata al Livello 1 (D-005).
+**Contesto.** Il template di Laravel fa girare i test su SQLite in memoria (D-009). Il progetto però usa MySQL 8.4 in sviluppo (D-004), ed è anche il database previsto in produzione. I due database non si comportano allo stesso modo: i tipi di dati, la collation (le regole con cui si confrontano e si ordinano i testi), i vincoli e le funzioni SQL possono essere diversi. Quindi un test che passa su SQLite può fallire su MySQL. La scelta del database dei test l'avevo rimandata al Livello 1 (D-005).
 
 **Opzioni valutate.**
-- SQLite in memoria, come in `phpunit.xml` del template: scartata, il motore è diverso da quello usato davvero.
-- MySQL 8.4 dedicato ai test (database separato, stesso motore dello sviluppo): **scelta**.
-- SQLite nei test locali e MySQL solo in CI: scartata. Tornerebbero due motori, e un test verde in locale potrebbe diventare rosso in CI.
-- Stesso database di sviluppo: scartata, i test ricreano le tabelle e cancellerebbero i dati locali.
+- SQLite in memoria, come in `phpunit.xml` del template: scartata, perché è un database diverso da quello che uso davvero.
+- MySQL 8.4 dedicato ai test (un database separato, ma lo stesso motore dello sviluppo): **scelta**.
+- SQLite nei test in locale e MySQL solo in CI: scartata. Avrei di nuovo due motori, e un test verde in locale potrebbe diventare rosso in CI.
+- Lo stesso database di sviluppo: scartata, perché i test ricreano le tabelle e cancellerebbero i miei dati locali.
 
-**Decisione.** I test usano MySQL 8.4 con un database separato da quello di sviluppo (ad esempio `orarium_test`): in locale sullo stesso servizio Docker, in CI su un servizio MySQL equivalente.
+**Decisione.** I test usano MySQL 8.4 con un database separato da quello di sviluppo (ad esempio `orarium_test`). In locale sta sullo stesso servizio Docker, in CI su un servizio MySQL equivalente.
 
 **Conseguenze.**
-- `phpunit.xml` punta a MySQL, e D-009 è aggiornata di conseguenza.
-- La CI avvia un servizio MySQL 8.4 con healthcheck.
-- Il container deve creare `orarium_test` e concedere i permessi all'utente applicativo: in `compose.yaml`, `MYSQL_USER` ha permessi solo su `MYSQL_DATABASE`, quindi senza questo passo i test falliscono con "Access denied".
-- I test sono più lenti di SQLite in memoria. Va misurato con i primi test di integrazione.
+- `phpunit.xml` punta a MySQL, e ho aggiornato D-009 di conseguenza.
+- La CI avvia un servizio MySQL 8.4 con healthcheck (un controllo che dice se il database risponde).
+- Il container deve creare `orarium_test` e dare i permessi all'utente dell'applicazione. In `compose.yaml`, `MYSQL_USER` ha permessi solo su `MYSQL_DATABASE`, quindi senza questo passo i test falliscono con "Access denied".
+- I test sono più lenti di quelli su SQLite in memoria. Lo devo misurare con i primi test di integrazione.
 
-**Rivalutare se.** Il tempo di esecuzione in CI su MySQL rallenta in modo sensibile il ciclo di PR, oppure emergono
-test che richiedono proprio SQLite.
+**Rivalutare se.** Il tempo dei test in CI su MySQL rallenta in modo evidente il ciclo delle PR, oppure saltano fuori test che richiedono proprio SQLite.
 
 ## D-011 — Denaro in centesimi interi (livello 1)
 
-**Contesto.** Il progetto salva prezzi: ingredienti ora, ricette e ordini dopo. Un errore di arrotondamento nei soldi si somma a ogni calcolo.
+**Contesto.** Il progetto salva dei prezzi: prima quelli degli ingredienti, poi quelli di ricette e ordini. Un errore di arrotondamento nei soldi si somma a ogni calcolo.
 
 **Opzioni valutate.**
-- Numero in virgola mobile (`float`, `double`): scartata, non è esatto (`0,1 + 0,2` non dà `0,3`).
-- Colonna `DECIMAL(10,2)`: l'alternativa seria, esatta e leggibile in SQL. Scartata: il valore arriva a PHP come stringa e va convertito a ogni lettura, mentre un intero si usa così com'è.
-- Intero in centesimi (`price_cents`): **scelta**. È esatto e viaggia uguale nel database, in PHP e nel JSON. Svantaggio: va convertito ai bordi (vedi Conseguenze).
-- Una libreria per il denaro: scartata per ora, perché non serve con una sola valuta.
+- Numero con la virgola (`float`, `double`): scartata, non è esatto (`0,1 + 0,2` non dà `0,3`).
+- Colonna `DECIMAL(10,2)`: l'alternativa seria, perché è esatta e si legge bene in SQL. Scartata: il valore arriva a PHP come stringa e lo devo convertire a ogni lettura, mentre un intero si usa così com'è.
+- Intero in centesimi (`price_cents`): **scelta**. È esatto e resta uguale nel database, in PHP e nel JSON. Svantaggio: devo convertirlo ai bordi (vedi Conseguenze).
+- Una libreria per il denaro: scartata per ora, perché con una sola valuta non serve.
 
-**Decisione.** Il prezzo è un intero non negativo in centesimi, nella colonna `price_cents`, di tipo intero senza segno a 32 bit (fino a circa 42,9 milioni di euro). Il valore è il prezzo di una unità (`unit`) dell'ingrediente: per la farina venduta a chili, `120` vale 1,20 € al chilo. Una sola valuta: l'euro.
+**Decisione.** Il prezzo è un numero intero non negativo, in centesimi, nella colonna `price_cents`. La colonna è un intero senza segno a 32 bit (arriva a circa 42,9 milioni di euro). Il valore è il prezzo di una unità (`unit`) dell'ingrediente: per la farina venduta al chilo, `120` vale 1,20 € al chilo. C'è una sola valuta: l'euro.
 
 **Conseguenze.**
-- Conversione solo ai bordi: all'ingresso (euro inseriti → centesimi) e nella visualizzazione (centesimi → euro). Nel database il valore non è leggibile a occhio, e ogni punto di ingresso e di uscita deve convertire: dimenticare la conversione dà un prezzo cento volte sbagliato.
-- Validazione come intero non negativo, nelle Form Request (#40).
-- Formato di visualizzazione nel frontend: virgola come separatore decimale e due cifre dopo la virgola.
-- **Limite**: un prezzo inferiore al centesimo non si può rappresentare. La farina a 120 centesimi al chilo costa circa 0,12 centesimi al grammo, quindi non si può salvare un prezzo al grammo. Il prezzo resta per unità di `unit`; il costo di una ricetta, che calcola la quantità usata, dovrà definire la regola di arrotondamento. Quella regola si scrive quando arriverà la tabella delle ricette, non qui.
+- Converto solo ai bordi: quando entra un prezzo (euro inseriti → centesimi) e quando lo mostro (centesimi → euro). Nel database il valore non si legge a occhio, e ogni punto di ingresso e di uscita deve convertire: se dimentico la conversione, il prezzo è sbagliato di cento volte.
+- Controllo che sia un intero non negativo nelle Form Request (#40), cioè le classi di Laravel che controllano i dati in arrivo.
+- Nel frontend mostro la virgola come separatore dei decimali e due cifre dopo la virgola.
+- **Limite**: un prezzo più piccolo di un centesimo non si può salvare. La farina a 120 centesimi al chilo costa circa 0,12 centesimi al grammo, quindi non posso salvare un prezzo al grammo. Il prezzo resta per unità di `unit`. Il costo di una ricetta, che calcola la quantità usata, dovrà avere una regola di arrotondamento. La scrivo quando arriverà la tabella delle ricette, non adesso.
 
-**Rivalutare se.** Servono più valute, oppure serve usare direttamente prezzi inferiori al centesimo per unità. In quel caso si valuta una precisione più fine, per esempio millesimi di centesimo in una colonna `price_milli_cents`: più scomoda, ma senza perdita.
+**Rivalutare se.** Mi servono più valute, oppure prezzi più piccoli di un centesimo per unità. In quel caso valuto una precisione più fine, per esempio millesimi di centesimo in una colonna `price_milli_cents`: è più scomoda, ma non perde niente.
 
 ## D-012 — Paginazione dell'elenco degli ingredienti (livello 1)
 
 Registrata il 26 novembre 2026, dopo la PR #84 (6 novembre, issue #83).
 
-**Contesto.** L'elenco restituiva tutte le righe. Con 20.000 righe la richiesta costava 574,3 ms e 1.325,1 KB (`docs/PERFORMANCE.md`), e il frontend le mostrava tutte. La guida [Eloquent API Resources](https://laravel.com/docs/13.x/eloquent-resources#pagination) di Laravel suggerisce `paginate()`, che aggiunge `meta` e `links`.
+**Contesto.** L'elenco restituiva tutte le righe. Con 20.000 righe la richiesta costava 574,3 ms e 1.325,1 KB (`docs/PERFORMANCE.md`), e il frontend le mostrava tutte. La guida [Eloquent API Resources](https://laravel.com/docs/13.x/eloquent-resources#pagination) di Laravel suggerisce `paginate()`, che aggiunge `meta` e `links` alla risposta.
 
 **Opzioni valutate.**
 - Nessuna paginazione: scartata, è il caso misurato sopra.
-- `simplePaginate()`: scartata. Non conta le righe e non produce `last_page`, quindi la pagina non potrebbe scrivere «Pagina N di M».
+- `simplePaginate()`: scartata. Non conta le righe e non dà `last_page`, quindi la pagina non potrebbe scrivere «Pagina N di M».
 - `paginate()`: **scelta**. Costo: una query di conteggio a ogni richiesta.
 
-**Decisione.** L'API accetta `page` e `per_page`. `per_page` vale 50 di default, da 1 a 100, altrimenti 422. L'ordine è per `id`. La risposta ha `data`, `links` e `meta`, e `withQueryString()` mantiene `search` e `per_page` nei link (test: `IngredientPaginationTest`, «it keeps the search text and per_page in the pagination links»). Il massimo di 100 impedisce a una sola richiesta di scaricare l'intera tabella. Motivo non annotato allora, ricordato dopo (25 novembre 2026).
+**Decisione.** L'API accetta `page` e `per_page`. `per_page` vale 50 se non lo indico e può andare da 1 a 100, altrimenti la risposta è 422 (errore di validazione). L'ordine è per `id`. La risposta ha `data`, `links` e `meta`, e `withQueryString()` tiene `search` e `per_page` nei link (test: `IngredientPaginationTest`, «it keeps the search text and per_page in the pagination links»). Il massimo di 100 impedisce che una sola richiesta scarichi l'intera tabella. Il motivo non l'avevo scritto allora e l'ho ricordato dopo (25 novembre 2026).
 
 **Conseguenze.**
 - Una query di conteggio a ogni richiesta: 2,12 ms sull'elenco e 4,74 ms sulla ricerca, contro 1,99 e 2,78 ms per le prime 50 righe. Nella ricerca il conteggio costa più delle righe.
-- L'indirizzo senza parametri passa da 20.000 righe a 50: le misure prima e dopo non sono confrontabili alla pari.
+- L'indirizzo senza parametri passa da 20.000 righe a 50: le misure di prima e di dopo non si possono confrontare alla pari.
 - Il frontend usa solo `meta.current_page` e `meta.last_page`, non `meta.total`.
-- Tra la PR #84 e la PR #86, che aggiunge il paginatore, l'elenco mostra solo le prime 50 righe senza modo di vedere le altre. Accettato: non c'è ancora un deploy.
+- Tra la PR #84 e la PR #86, che aggiunge il paginatore, l'elenco mostra solo le prime 50 righe e non c'è modo di vedere le altre. L'ho accettato: non c'è ancora un deploy.
 - Non misurato: `per_page=100`, e il costo del conteggio su tabelle più grandi di 20.000 righe.
 
-**Rivalutare se.** La pagina smette di mostrare il numero di pagine (allora `simplePaginate()` evita il conteggio), il conteggio pesa in modo sensibile su tabelle più grandi, o serve una pagina di più di 100 righe.
+**Rivalutare se.** La pagina smette di mostrare il numero di pagine (allora `simplePaginate()` evita il conteggio), il conteggio pesa troppo su tabelle più grandi, oppure serve una pagina con più di 100 righe.
 
 ## D-013 — Attesa di 300 ms prima della ricerca (livello 1)
 
 Registrata il 26 novembre 2026, dopo la PR #93 (24 novembre, issue #92).
 
-**Contesto.** Ogni tasto nel campo di ricerca faceva partire una richiesta all'API: scrivendo «farina» ne partivano 6 (`docs/FRONTEND-PERF.md`). Le risposte in ritardo erano già scartate, ma le richieste partivano lo stesso.
+**Contesto.** Ogni tasto nel campo di ricerca faceva partire una richiesta all'API: scrivendo «farina» ne partivano 6 (`docs/FRONTEND-PERF.md`). Le risposte in ritardo le scartavo già, ma le richieste partivano lo stesso.
 
 **Opzioni valutate.**
-- Nessuna attesa: scartata. È il caso misurato sopra, 6 richieste per «farina».
+- Nessuna attesa: scartata. È il caso misurato sopra: 6 richieste per «farina».
 - Attesa di 300 ms dall'ultimo tasto: **scelta**. Costo: la lista arriva circa 314 ms dopo l'ultimo tasto.
-- Altri valori dell'attesa: non confrontati. La misura digita senza pause e non può dire quale ritardo sia migliore.
+- Altri valori di attesa: non li ho confrontati. La misura scrive senza pause e non può dire quale ritardo sia migliore.
 
-**Decisione.** Il campo di ricerca cambia subito il testo che si vede (`search`). La richiesta usa un secondo valore (`debouncedSearch`), che si aggiorna solo dopo 300 ms senza tasti, con `clearTimeout` nella pulizia dell'effetto. Il ritorno alla pagina 1 sta dentro il timer e non in `onChange`: nell'altro modo la pagina cambiava a ogni tasto e partiva una richiesta prima dell'attesa. Il controllo `if (search !== debouncedSearch)` evita il ritorno a pagina 1 quando il timer del montaggio scatta senza un cambio di testo: senza, il test D è rosso con 3 chiamate invece di 2. I 300 ms sono più lunghi della pausa di 100 ms tra due modifiche e più corti di un'attesa che sembri lenta (commento del test B). È una scelta, non un risultato misurato.
+**Decisione.** Il campo di ricerca cambia subito il testo che si vede (`search`). La richiesta usa un secondo valore (`debouncedSearch`), che si aggiorna solo dopo 300 ms senza tasti, con `clearTimeout` nella pulizia dell'effetto (il codice che React esegue per togliere il timer vecchio). Il ritorno alla pagina 1 sta dentro il timer e non in `onChange`: nell'altro modo la pagina cambiava a ogni tasto e partiva una richiesta prima dell'attesa. Il controllo `if (search !== debouncedSearch)` evita il ritorno a pagina 1 quando il timer del montaggio scatta senza che il testo sia cambiato: senza, il test D è rosso con 3 chiamate invece di 2. I 300 ms sono più lunghi della pausa di 100 ms tra due modifiche e più corti di un'attesa che sembri lenta (commento del test B). È una scelta mia, non un risultato misurato.
 
 **Conseguenze.**
 - Richieste scrivendo «farina»: da 6 a 1, in tutte le corse (`docs/FRONTEND-PERF.md`).
 - Tempo dal tasto `f` alla lista: da 78,8 a 392,9 ms, cioè circa 314 ms in più, coerenti con i 300 ms.
-- Il test B controlla il valore esatto: nessuna richiesta a 299 ms, una a 300 ms. Cambiare l'attesa richiede di cambiare anche il test.
+- Il test B controlla il valore esatto: nessuna richiesta a 299 ms, una a 300 ms. Se cambio l'attesa devo cambiare anche il test.
 - Non misurato: il risparmio sul server, e l'effetto con una digitazione reale, con pause diverse.
-- Test non scritti: smontaggio del componente con un timer in corso, e testo riportato uguale entro l'attesa.
+- Test non scritti: lo smontaggio del componente con un timer ancora in corso, e il testo riportato uguale entro l'attesa.
 
-**Rivalutare se.** La ricerca sembra lenta a chi la usa, una misura con digitazione reale mostra un valore migliore, o il costo della richiesta sul server diventa sensibile e giustifica un'attesa più lunga.
+**Rivalutare se.** La ricerca sembra lenta a chi la usa, una misura con una digitazione reale mostra un valore migliore, oppure il costo della richiesta sul server diventa evidente e giustifica un'attesa più lunga.
 
 ## D-014 — Dependabot e politica delle versioni (livello 1)
 
 Registrata il 26 novembre 2026, dopo la PR #126 (25 novembre, issue #125). Il file `dependabot.yml` è nato con la PR #98.
 
-**Contesto.** Gli avvisi di sicurezza e gli aggiornamenti di versione di Dependabot sono due cose diverse. Il 4 novembre gli aggiornamenti di versione erano spenti di proposito. Accesi senza regole, hanno aperto una PR per pacchetto: dieci unite in una notte, con un massimo predefinito di 5 PR aperte per ecosistema ([riferimento delle opzioni](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)). Due proposte non erano adatte: MySQL 26.7.0 (#99) e Redis 8.10.2 (#102).
+**Contesto.** Dependabot è il bot di GitHub che controlla le dipendenze. Fa due cose diverse: gli avvisi di sicurezza e le proposte di aggiornamento di versione. Il 4 novembre le proposte di versione erano spente di proposito. Quando le ho accese senza regole, il bot ha aperto una PR per ogni pacchetto: dieci unite in una notte, con un massimo predefinito di 5 PR aperte per ecosistema ([riferimento delle opzioni](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)). Due proposte non andavano bene: MySQL 26.7.0 (#99) e Redis 8.10.2 (#102).
 
 **Opzioni valutate.**
-- Solo avvisi di sicurezza, aggiornamenti di versione spenti (scelta del 4 novembre): scartata il 25 novembre. L'obiettivo è avvicinarsi a un progetto aziendale e vedere tutto il flusso.
-- Settimanale, una PR per pacchetto (la configurazione della PR #98): scartata, troppo rumore.
+- Solo avvisi di sicurezza, con gli aggiornamenti di versione spenti (la scelta del 4 novembre): scartata il 25 novembre. Voglio avvicinarmi a un progetto aziendale e vedere tutto il flusso.
+- Settimanale, una PR per pacchetto (la configurazione della PR #98): scartata, fa troppo rumore.
 - Mensile, con un gruppo per le minor e le patch: **scelta**.
 - MySQL e Redis lasciati liberi: scartata. I salti di versione non sono innocui, come mostrano i due punti sotto.
 
-**Decisione.** Intervallo mensile per tutti gli ecosistemi (frontend, benchmark, backend, GitHub Actions, Docker Compose). Gruppo `minor-and-patch` per npm in `/frontend` e per Composer in `/backend`: le major restano PR singole. Per `docker-compose`, `ignore` su MySQL (major) e su Redis (minor e major).
+**Decisione.** Intervallo mensile per tutti gli ecosistemi (frontend, benchmark, backend, GitHub Actions, Docker Compose). Gruppo `minor-and-patch` per npm in `/frontend` e per Composer in `/backend`: gli aggiornamenti piccoli (minor e patch) stanno in una PR sola, mentre le major, cioè quelli grandi, restano PR singole. Per `docker-compose` uso `ignore` su MySQL (major) e su Redis (minor e major).
 - **MySQL resta su 8.4.x.** La pagina «Upgrade Paths» di MySQL 26.7 dice che una versione sequenziale può entrare nel primo ramo a calendario solo dalla 9.7.x LTS: il passo previsto è da 8.4.11 LTS a 9.7.2 LTS.
-- **Redis resta su patch 8.2.x.** Le note della 8.10 si confrontano con la 8.8 e non dicono nulla sulla compatibilità dei dati con versioni più vecchie (nuova codifica «compact hashes»). La CI del backend non avvia Redis, quindi una PR verde non prova nulla su Redis. Le note della 8.2 segnano 8.2.8 e 8.2.9 come SECURITY: le patch vanno seguite.
-- **Revisione di una PR di Dependabot.** Si unisce solo con la CI verde sul commit attuale e un diff limitato al pacchetto e alle sue dipendenze dirette. Se si muovono altri pacchetti (Composer lo fa a cascata), vanno nel corpo del messaggio di squash. Se due PR toccano lo stesso lockfile, si aspetta il rebase automatico, o `@dependabot rebase`.
+- **Redis resta su patch 8.2.x.** Le note della 8.10 si confrontano con la 8.8 e non dicono niente sulla compatibilità dei dati con versioni più vecchie (nuova codifica «compact hashes»). La CI del backend non avvia Redis, quindi una PR verde non prova niente su Redis. Le note della 8.2 segnano 8.2.8 e 8.2.9 come SECURITY: le patch vanno seguite.
+- **Revisione di una PR di Dependabot.** La unisco solo se la CI è verde sul commit attuale e il diff riguarda solo il pacchetto e le sue dipendenze dirette. Se si muovono altri pacchetti (Composer lo fa a cascata), li scrivo nel corpo del messaggio di squash, cioè il commit unico che nasce dal merge. Se due PR toccano lo stesso lockfile, aspetto il rebase automatico (il bot rifà la PR sopra la versione più recente del ramo principale), oppure scrivo `@dependabot rebase`.
 
 **Conseguenze.**
-- Il contenitore Redis in esecuzione non cambia finché non viene ricreato: l'immagine nuova arriva alla prossima ricreazione.
-- Playwright (PR #103) è rimasto fermo fino alla release `v0.1.0` ed è stato unito il 26 novembre 2026, da 1.64.1 a 1.65.1, perché cambia il Chromium delle misure. Le misure del Livello 1 restano quelle fatte con Chromium 156.0.8078.4. Il 26 novembre 2026 la misura finale del Livello 1 è stata rifatta con il nuovo Chromium, che da `page.json` risulta 159.0.8154.6, come nelle note del rilascio 1.65.1. Rispetto alla serie con Chromium 156 le mediane non cambiano in modo interpretabile (vedi `FRONTEND-PERF.md`, sezione dell'issue #138). Le misure del Livello 2 si confrontano con questa serie.
+- Il contenitore Redis in esecuzione non cambia finché non lo ricreo: l'immagine nuova arriva alla prossima ricreazione.
+- Playwright (PR #103) è rimasto fermo fino alla release `v0.1.0` e l'ho unito il 26 novembre 2026, da 1.64.1 a 1.65.1, perché cambia il Chromium con cui faccio le misure. Le misure del Livello 1 restano quelle fatte con Chromium 156.0.8078.4. Il 26 novembre 2026 ho rifatto la misura finale del Livello 1 con il Chromium nuovo, che da `page.json` risulta 159.0.8154.6, come nelle note del rilascio 1.65.1. Rispetto alla serie con Chromium 156 le mediane (il valore che sta in mezzo a una serie di misure) non cambiano in modo interpretabile (vedi `FRONTEND-PERF.md`, sezione dell'issue #138). Le misure del Livello 2 le confronto con questa serie.
 - Gli avvisi di sicurezza restano come prima.
 
-**Non verificato.** Se esiste l'immagine `mysql:9.7` e quali sono le date di supporto di 8.4 e 9.7. Le note di Redis 8.2.10: non erano sulla pagina letta.
+**Non verificato.** Se esiste l'immagine `mysql:9.7` e quali sono le date di supporto di 8.4 e 9.7. Le note di Redis 8.2.10: non erano sulla pagina che ho letto.
 
-**Rivalutare se.** Esce una MySQL 9.7 LTS con immagine e date di supporto verificate (il passaggio sarà un lavoro a parte, con backup del volume e ramo di prova), la serie 8.2 di Redis finisce il supporto o le note dicono qualcosa sulla compatibilità dei dati, oppure il rumore delle PR resta alto anche con i gruppi.
+**Rivalutare se.** Esce una MySQL 9.7 LTS con immagine e date di supporto verificate (il passaggio sarà un lavoro a parte, con il backup del volume e un ramo di prova), la serie 8.2 di Redis finisce il supporto o le note dicono qualcosa sulla compatibilità dei dati, oppure il rumore delle PR resta alto anche con i gruppi.
 
 ## D-015 — Il paginatore dentro un `<nav>` con etichetta (livello 1)
 
 Registrata il 26 novembre 2026, con l'issue #142.
 
-**Contesto.** Il paginatore (il testo «Pagina N di M» e i pulsanti Indietro e Avanti) non era un punto di riferimento (*landmark*) della pagina. Nell'esercizio 01 del laboratorio (`accessibilita/01-punti-di-riferimento`, in orarium-lab) ho letto la guida del W3C sui landmark, la pagina MDN su `<nav>` e la pagina Pagination di Bootstrap. Il W3C porta come esempio due gruppi identici di controlli di paginazione, sopra e sotto una tabella, ognuno in una regione di navigazione con la stessa etichetta. Bootstrap consiglia un `<nav>` che avvolge la paginazione, con un `aria-label` descrittivo. Le tre pagine parlano di collegamenti; il paginatore di Orarium ha due pulsanti.
+**Contesto.** Il paginatore (il testo «Pagina N di M» e i pulsanti Indietro e Avanti) non era un punto di riferimento (*landmark*) della pagina: cioè una zona che uno screen reader, il programma che legge la pagina ad alta voce, può far raggiungere direttamente. Nell'esercizio 01 del laboratorio (`accessibilita/01-punti-di-riferimento`, in orarium-lab) ho letto la guida del W3C sui landmark, la pagina MDN su `<nav>` e la pagina Pagination di Bootstrap. Il W3C porta come esempio due gruppi identici di controlli di paginazione, sopra e sotto una tabella, ognuno in una regione di navigazione con la stessa etichetta. Bootstrap consiglia un `<nav>` che avvolge la paginazione, con un `aria-label` descrittivo. Le tre pagine parlano di collegamenti; il paginatore di Orarium ha due pulsanti.
 
 **Opzioni valutate.**
 - `<nav aria-label="Paginazione">` intorno al testo e ai due pulsanti: **scelta**.
 - Nessun `<nav>`, il paginatore resta com'è: scartata.
-- Collegamenti con indirizzi veri (per esempio `?page=2`) dentro il `<nav>`, con `aria-current="page"` sulla pagina corrente: scartata per ora. Cambia il comportamento della pagina e i test, e prima serve un esercizio nel laboratorio su `aria-current`.
+- Collegamenti con indirizzi veri (per esempio `?page=2`) dentro il `<nav>`, con `aria-current="page"` sulla pagina corrente: scartata per ora. Cambia il comportamento della pagina e i test, e prima mi serve un esercizio nel laboratorio su `aria-current`.
 
-**Decisione.** `Pagination` restituisce un `<nav aria-label="Paginazione">` che contiene il testo e i due pulsanti. L'etichetta non ripete la parola «navigazione», come chiede il W3C: lo screen reader aggiunge il ruolo da solo. Motivo, di Francesco: «come dice la documentazione».
+**Decisione.** `Pagination` restituisce un `<nav aria-label="Paginazione">` che contiene il testo e i due pulsanti. L'etichetta non ripete la parola «navigazione», come chiede il W3C: lo screen reader aggiunge il ruolo da solo. Il motivo è mio: «come dice la documentazione».
 
 **Conseguenze.**
-- `Pagination.test.jsx` ha un test che cerca la navigazione per ruolo e nome e controlla che i due pulsanti siano dentro; l'ho visto fallire prima della modifica. I test esistenti cercano i pulsanti per ruolo e nome e non sono cambiati.
+- `Pagination.test.jsx` ha un test che cerca la navigazione per ruolo e nome e controlla che i due pulsanti ci siano dentro. L'ho visto fallire prima della modifica. I test che c'erano già cercano i pulsanti per ruolo e nome e non sono cambiati.
 - Nella pagina c'è un solo `<nav>`: secondo il W3C l'etichetta non sarebbe obbligatoria. C'è comunque, perché Bootstrap la consiglia per ogni paginazione.
 
-**Non verificato.** Come lo legge uno screen reader: non l'ho provato con uno screen reader vero. Se l'aspetto della pagina cambia: non l'ho guardato nel browser. Le pagine lette descrivono collegamenti, non pulsanti.
+**Non verificato.** Come lo legge uno screen reader: non l'ho provato con uno screen reader vero. Se l'aspetto della pagina cambia: non l'ho guardato nel browser. Le pagine che ho letto descrivono collegamenti, non pulsanti.
 
 **Rivalutare se.** Il paginatore diventa una lista di collegamenti con indirizzi (allora serve `aria-current="page"`), oppure una prova con uno screen reader mostra che questa struttura non aiuta.
 
