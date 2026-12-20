@@ -1,28 +1,58 @@
+# Configurazione di Dependabot, lo strumento di GitHub che controlla
+# se le librerie usate dal progetto hanno una versione più recente
+# e apre automaticamente una pull request (PR) per aggiornarle.
+# Fonte: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+# Questo file deve stare nella cartella .github alla radice del repository: .github/dependabot.yml.
+
+# Versione della sintassi del file. Va sempre scritta "2".
 version: 2
+
+# Elenco dei "gestori di pacchetti" da controllare. Ogni voce con un trattino (-)
+# è un controllo separato: un gestore di pacchetti, una cartella e una frequenza.
 updates:
+
+  # 1) Frontend (cartella frontend/), gestito con npm.
   - package-ecosystem: "npm"
+    # Cartella in cui si trova il file package.json di questo gestore.
     directory: "/frontend"
+    # Ogni quanto controllare. "monthly" = una volta al mese.
     schedule:
       interval: "monthly"
+    # Raggruppa gli aggiornamenti in un'unica PR invece di aprirne una per libreria.
+    # Senza "groups", Dependabot apre una PR separata per ogni libreria.
     groups:
+      # Nome del gruppo (compare nel titolo e nel nome del branch della PR).
       minor-and-patch:
+        # "*" = tutte le librerie. Il gruppo include tutto ciò che corrisponde.
         patterns:
           - "*"
+        # Solo aggiornamenti "minor" (es. 1.2.0 -> 1.3.0) e "patch" (es. 1.2.0 -> 1.2.1).
+        # Gli aggiornamenti "major" (es. 1.x -> 2.0) restano PR separate.
         update-types:
           - "minor"
           - "patch"
+    # Regole di esclusione: Dependabot non propone questi aggiornamenti.
     ignore:
+      # TypeScript: non propone aggiornamenti "major" (cambi di versione grandi,
+      # che potrebbero rompere il codice). Gli altri aggiornamenti restano attivi.
+      # Il motivo è in D-020.
       - dependency-name: "typescript"
         update-types:
           - "version-update:semver-major"
+
+  # 2) Cartella benchmarks/, anch'essa gestita con npm.
+  # Non ha "groups" né "ignore": ogni libreria aggiornata ha la sua PR.
   - package-ecosystem: "npm"
     directory: "/benchmarks"
     schedule:
       interval: "monthly"
+
+  # 3) Backend (cartella backend/), gestito con Composer, il gestore di pacchetti di PHP.
   - package-ecosystem: "composer"
     directory: "/backend"
     schedule:
       interval: "monthly"
+    # Stesso raggruppamento del frontend: minor e patch in una sola PR.
     groups:
       minor-and-patch:
         patterns:
@@ -30,18 +60,27 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # 4) Le azioni di GitHub usate nei workflow (.github/workflows/).
+  # Con il valore "/" Dependabot cerca nella cartella .github/workflows
+  # e nel file action.yml/action.yaml, entrambi alla radice del repository.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
+
+  # 5) I file docker-compose, che descrivono i servizi Docker del progetto.
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
       interval: "monthly"
     ignore:
+      # MySQL: non propone aggiornamenti "major" (cambi di versione grandi). Motivo in D-014.
       - dependency-name: "mysql"
         update-types:
           - "version-update:semver-major"
+      # Redis: non propone aggiornamenti né "minor" né "major" (motivo in D-014).
+      # Restano possibili solo gli aggiornamenti "patch".
       - dependency-name: "redis"
         update-types:
           - "version-update:semver-minor"
