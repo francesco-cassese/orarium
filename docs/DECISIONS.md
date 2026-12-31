@@ -322,9 +322,15 @@ Decisa il 1 dicembre 2026, registrata il 10 dicembre 2026 (issue #152), dopo il 
 - Con lo scale to zero il primo visitatore dopo una pausa aspetta di più: in due osservazioni a freddo l'app ha impiegato 485 e 665 ms a rispondere dopo la connessione sicura, contro circa 61 ms a caldo (vedi `PERFORMANCE.md`).
 - Le misure su Cloud e quelle locali non si possono confrontare tra loro.
 
-**Non verificato.** Se i 5 $ fissi del piano contano nel limite di 10 $: non l'ho controllato in Usage. Il consumo reale: non l'ho misurato. Il limite di richieste per IP e l'intestazione HSTS (quella che dice al browser di usare sempre HTTPS): la documentazione che ho letto il 1 dicembre dice che il limite c'è dal piano Growth, un articolo dell'8 luglio 2026 dice che è attivo di default, e le intestazioni che ho visto non mostrano né HSTS né limiti. Se OPcache (la cache che tiene pronto il codice PHP già compilato) è attiva nel server web. Perché l'app resta sveglia oltre i 5 minuti impostati: non l'ho capito.
+**Non verificato.** Se i 5 $ fissi del piano contano nel limite di 10 $: vedi l'aggiornamento del 31 dicembre 2026 più sotto. Il consumo reale: vedi l'aggiornamento del 31 dicembre 2026 più sotto. Il limite di richieste per IP e l'intestazione HSTS (quella che dice al browser di usare sempre HTTPS): la documentazione che ho letto il 1 dicembre dice che il limite c'è dal piano Growth, un articolo dell'8 luglio 2026 dice che è attivo di default, e le intestazioni che ho visto non mostrano né HSTS né limiti. Se OPcache (la cache che tiene pronto il codice PHP già compilato) è attiva nel server web. Perché l'app resta sveglia oltre i 5 minuti impostati: non l'ho capito.
 
 **Rivalutare se.** Il consumo reale supera il limite di 10 $ o i crediti inclusi. La protezione dagli abusi del piano Starter non basta per un link pubblico. Il Livello 2 richiede un dominio proprio (i cookie di sessione dell'autenticazione chiedono lo stesso dominio principale per frontend e backend). Il risveglio dopo una pausa è troppo lento per chi apre il link.
+
+**Aggiornamento del 31 dicembre 2026.** Ho guardato le pagine Usage e Billing di Cloud.
+
+**Provato il 31 dicembre 2026.** Il periodo è dal 1 al 31 dicembre, piano Starter, e la pagina Usage si aggiorna ogni ora. La spesa corrente è 0,76 $. Il database costa 0,72 $: 0,58 $ per lo spazio (4,8 GB), 0,08 $ per il calcolo (7,3 ore) e 0,06 $ per i backup (0,5 GB). L'applicazione costa 0,04 $ (4 ore di CPU, Flex 1 vCPU e 512 MiB). Nella pagina Billing il limite di spesa è 10 $: la spesa è 0,76 $ (8%), restano 9,24 $ e il limite si azzera il 31 dicembre. Il portafoglio «Usage credits» mostra 5,00 $ su 5,00 $, con la scritta «Usage, not the plan fee», e si azzera tra 3 giorni.
+
+**Non verificato.** Perché i crediti si azzerano tra 3 giorni, mentre il periodo e il limite finiscono il 31 dicembre. Perché i crediti sono ancora interi con 0,76 $ di spesa. Quando finisce il primo mese gratuito e quanto mi verrà addebitato a gennaio: non l'ho trovato. Se i 5 $ fissi del piano entreranno nella spesa del limite: a dicembre non ci sono. Se lo spazio del database si paga per quello che uso o per quello che ho riservato (5 GiB).
 
 ## D-017 — Rilascio: avvio manuale, approvazione e API di Cloud (deploy)
 
