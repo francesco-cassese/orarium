@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\Auth;
 final class LogoutController extends Controller
 {
     /**
-     * Ends the session: the user is logged out, the session is invalidated and the CSRF token is renewed.
+     * Chiude la sessione: l'utente esce, la sessione viene resa non valida e il token CSRF viene rigenerato.
+     *
+     * Il token CSRF è il codice che protegge le richieste che modificano dati.
      */
     public function __invoke(Request $request): Response
     {
@@ -21,12 +23,16 @@ final class LogoutController extends Controller
             abort(403, 'Logout is only available from the frontend.');
         }
 
+        // Toglie l'utente dalla sessione.
         Auth::logout();
 
+        // Rende non valida la sessione, come consiglia la documentazione di Laravel.
         $request->session()->invalidate();
 
+        // Rigenera il token CSRF, come consiglia la documentazione di Laravel.
         $request->session()->regenerateToken();
 
+        // Logout riuscito: la risposta non ha contenuto, come nel login.
         return response()->noContent();
     }
 }

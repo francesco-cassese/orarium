@@ -40,6 +40,7 @@ return [
     */
 
     'guards' => [
+        // Il guard 'web' tiene l'accesso nella sessione: è quello che usa il login del frontend (D-021).
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
