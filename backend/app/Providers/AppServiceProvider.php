@@ -30,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Al massimo 5 tentativi di accesso al minuto per ogni coppia email e indirizzo IP.
+        // Questo limite è usato dalla rotta di login (routes/api.php, middleware throttle:login).
         RateLimiter::for('login', function (Request $request) {
             // Se l'email manca o non è un testo (per esempio un array) uso una chiave vuota: l'errore lo darà la validazione.
             $email = $request->input('email');

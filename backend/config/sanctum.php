@@ -20,6 +20,7 @@ return [
     |
     */
 
+    // I domini (con la porta) del frontend che ricevono il cookie di sessione. Si cambiano con SANCTUM_STATEFUL_DOMAINS.
     'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
         '%s%s',
         'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
@@ -39,6 +40,7 @@ return [
     |
     */
 
+    // Il login del frontend usa la sessione del guard 'web' (config/auth.php), non i token.
     'guard' => ['web'],
 
     /*
