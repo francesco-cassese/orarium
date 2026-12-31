@@ -652,6 +652,15 @@ Quale nome:
 
 **Rivalutare se.** Il rinnovo del dominio costa molto più di 9,99 $. Il cookie non passa tra i due sottodomini. Metto altre app sullo stesso dominio e il cookie condiviso diventa un problema. Mi servono il reset della password o la verifica dell'email (allora guardo Fortify). Serve più di un tipo di utente.
 
+**Aggiornamento del 31 dicembre 2026 (issue #234).** Ho fatto la configurazione del dominio (issue #226, #229 e #232, i passi sono in [DEPLOY.md](DEPLOY.md)). Le prime due voci qui sotto rispondono a due cose di «Non verificato». Le altre tre sono cose nuove che ho visto.
+- Un sottodominio conta come dominio proprio. Il contatore di Cloud diceva «0 out of 10» e, dopo aver collegato `orarium-api.francescocassese.dev` all'ambiente `production`, ha detto «1 out of 10». Un estratto di ricerca parlava anche di 1 dominio per ambiente: io ho collegato un solo sottodominio, non ne ho provato un secondo.
+- Il `CNAME` `orarium` verso `francesco-cassese.github.io`, scritto nel DNS di Cloud, funziona. GitHub ha risposto «DNS check successful», e `curl.exe` su `https://orarium.francescocassese.dev/` dà 200 con `ssl_verify_result` 0.
+- Per il frontend ho verificato `francescocassese.dev` anche nelle impostazioni del mio profilo GitHub, con un record `TXT` nel DNS di Cloud, seguendo la pagina di GitHub «Verifying your custom domain for GitHub Pages». Qui sopra non l'avevo previsto. Non so se senza la verifica sarebbe andata lo stesso.
+- Dopo il salvataggio del dominio, HTTPS rispondeva con un certificato valido, ma la casella «Enforce HTTPS» è rimasta grigia per qualche minuto. Poi l'ho spuntata io. Non so perché fosse grigia.
+- L'API accetta una sola origine, `https://orarium.francescocassese.dev`, come dice la decisione. Con `Origin: https://francesco-cassese.github.io` risponde 200 e mette nell'header `access-control-allow-origin` l'origine nuova, non quella vecchia.
+
+Resta non verificato: quanto costerà il rinnovo del dominio con le tasse; cosa succede dopo la scadenza e dove si spegne il rinnovo automatico; se `fetch` con `credentials: 'include'` manda il cookie tra i due sottodomini; come si limita il cookie con il punto davanti; se il limite di richieste di Cloud funziona sul dominio proprio; la pagina di Laravel Fortify.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
