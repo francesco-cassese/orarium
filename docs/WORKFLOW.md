@@ -16,7 +16,7 @@ La documentazione in `docs/` è in italiano.
 5. **CI verde** (test, lint, analisi statica di backend e frontend).
 6. **Revisione**: auto-revisione con la checklist del modello di PR; quando possibile, la leggo a un'altra persona.
 7. **Squash and merge** su `main`, con il titolo della PR come messaggio. Elimino il branch.
-8. La issue si chiude da sola grazie a `Closes #N` nella descrizione della PR.
+8. La issue si chiude da sola grazie a `Closes #N` nella descrizione della PR. Se la issue ha più PR, vedi la sezione 4.
 
 Una regola: **`main` è sempre in uno stato funzionante e rilasciabile**.
 
@@ -73,7 +73,8 @@ Un cambiamento incompatibile si segnala con `!` (`feat(api)!: rename price field
 
 - Titolo nello stesso formato dei commit: `feat(ingredients): add ingredient list endpoint with pagination`.
 - Ogni issue ha criteri di accettazione verificabili (checklist) e una stima di dimensione (`size:S`, `size:M`, `size:L`).
-- Una issue si chiude in una PR. Se è troppo grande, la divido.
+- Di solito una issue si chiude in una PR. Se è troppo grande, la divido in issue più piccole.
+- Se la issue è una sola ma le PR devono restare piccole, ogni PR scrive nel corpo `Part of #N (PR k of n)`. Solo l'ultima scrive `Closes #N`, così la issue si chiude quando il lavoro è finito.
 - Si usano i modelli in `.github/ISSUE_TEMPLATE/`.
 
 ### Etichette (labels)
