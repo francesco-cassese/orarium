@@ -11,7 +11,7 @@ Nessun segreto in questo file. Dove un valore è un segreto scrivo solo il nome.
 - **Applicazione** `orarium-api`, cartella `/backend`, ambiente `production`, EU Central (Francoforte), Flex 512 MiB e 1 vCPU. Dopo 5 minuti senza richieste l'app si spegne (scale to zero).
 - **Versioni:** PHP 8.4.28 e Laravel 13.44.1. Ho scelto PHP 8.4 perché è la versione su cui gira la CI.
 - **Database:** Laravel MySQL 8.4, Flex 512 MiB, 5 GiB, backup giornalieri con retention di 7 giorni. Il ridimensionamento automatico e l'endpoint pubblico sono spenti. Le credenziali le inietta Cloud: non le ho mai copiate.
-- **Variabili d'ambiente personalizzate:** `APP_KEY` (generata in locale, mai nel repository), `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_DRIVER=database`, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `CORS_ALLOWED_ORIGINS` (le origini del frontend, separate da virgola: dal 31 dicembre 2026 sono due, quella di `github.io` e quella del dominio proprio).
+- **Variabili d'ambiente personalizzate:** `APP_KEY` (generata in locale, mai nel repository), `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_DRIVER=database`, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `CORS_ALLOWED_ORIGINS` (le origini del frontend, separate da virgola: dal 31 dicembre 2026 ce n'è una sola, quella del dominio proprio, `https://orarium.francescocassese.dev`).
 - **Deploy:** push to deploy spento, deploy hook spento, accesso al repository in sola lettura. Il deploy parte dal pulsante **Deploy** della dashboard, che pubblica l'ultimo commit di `main`, oppure dal workflow descritto in «Rilascio con GitHub Actions».
 - **Comandi:** quelli predefiniti di Cloud. Di build: `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`. Di deploy: `php artisan migrate --force`. `php artisan optimize` non l'ho aggiunto: la baseline su Cloud è misurata con i comandi predefiniti, senza `optimize` ([PERFORMANCE.md](PERFORMANCE.md)).
 - **Controlli di salute:** `/up` per l'avvio e per la disponibilità; il controllo di vita è quello predefinito.
@@ -213,8 +213,27 @@ Issue #229, in due pull request: la #230 (la base di `pages.yml`) e quella che h
 **Limiti.**
 - Non ho misurato quanto è durato il momento tra il salvataggio del dominio in GitHub e la fine del workflow, in cui il sito costruito con la base `/orarium/` poteva non trovare i suoi file: non l'ho guardato.
 - Non so perché «Enforce HTTPS» fosse grigia mentre HTTPS rispondeva già con un certificato valido.
-- La vecchia origine `https://francesco-cassese.github.io` è ancora in `CORS_ALLOWED_ORIGINS`.
+- Quando ho scritto questa parte, la vecchia origine `https://francesco-cassese.github.io` era ancora in `CORS_ALLOWED_ORIGINS`. L'ho tolta dopo (vedi «La vecchia origine tolta da CORS»).
 - Non ho provato `fetch` con `credentials: 'include'` verso il sottodominio.
+
+### La vecchia origine tolta da CORS (31 dicembre 2026)
+
+Issue #232. Il frontend sta su `https://orarium.francescocassese.dev/` e il vecchio indirizzo rimanda lì, quindi ho tolto la vecchia origine dall'API. I passi:
+1. In `production` ho cambiato `CORS_ALLOWED_ORIGINS` da `https://francesco-cassese.github.io,https://orarium.francescocassese.dev` a `https://orarium.francescocassese.dev`. Cloud ha mostrato la modifica come «pending».
+2. Ho lanciato `deploy.yml` da `main`, che era a `8c406a5`, e l'ho approvato: corsa riuscita in 1 minuto e 26 secondi (`gh run list`).
+
+**Cosa ho controllato.** Con `curl.exe` dal mio computer, dopo il rilascio:
+
+| Richiesta | Risultato |
+|---|---|
+| `GET /api/v1/health` con `Origin: https://orarium.francescocassese.dev` | 200, `access-control-allow-origin` con quell'origine |
+| `GET /api/v1/health` con `Origin: https://francesco-cassese.github.io` | 200, `access-control-allow-origin` con `https://orarium.francescocassese.dev` |
+
+Nel browser, su `https://orarium.francescocassese.dev/` con Ctrl+F5, compaiono l'elenco, il paginatore e la ricerca.
+
+**Limiti.**
+- Con la vecchia origine l'API risponde lo stesso con un `access-control-allow-origin`, ma con il valore della nuova origine, non della vecchia. Credo che un browser su una pagina `github.io` blocchi quella richiesta, perché i due valori sono diversi. Non l'ho provato da una pagina su `github.io` e non ho letto il codice del pacchetto di CORS, quindi è una deduzione dall'output.
+- Non ho misurato quanto tempo passa tra il rilascio e il valore nuovo visibile.
 
 ## Avvio a freddo
 
