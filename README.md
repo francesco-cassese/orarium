@@ -7,7 +7,7 @@ App per pianificare produzione e scorte di un laboratorio alimentare, costruita 
 
 ## Demo online
 
-**[francesco-cassese.github.io/orarium](https://francesco-cassese.github.io/orarium/)**
+**[orarium.francescocassese.dev](https://orarium.francescocassese.dev/)**
 
 ![L'elenco degli ingredienti con la ricerca «farina»: tre risultati con unità e prezzo.](docs/images/demo/ricerca-farina.png)
 
