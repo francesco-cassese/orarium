@@ -1,8 +1,8 @@
 # Pubblicazione su Laravel Cloud
 
-Come è pubblicato il backend di Orarium, cosa ho provato e cosa no. Lo stato è quello del 10 dicembre 2026. La scelta di Cloud e le alternative sono in [DECISIONS.md](DECISIONS.md) (D-016), quelle sul rilascio in D-017; le misure di tempo sono in [PERFORMANCE.md](PERFORMANCE.md).
+Come è pubblicato il backend di Orarium, cosa ho provato e cosa no. Lo stato è quello del 10 dicembre 2026, tranne la sezione sul dominio proprio, che è del 31 dicembre 2026. La scelta di Cloud e le alternative sono in [DECISIONS.md](DECISIONS.md) (D-016), quelle sul rilascio in D-017; le misure di tempo sono in [PERFORMANCE.md](PERFORMANCE.md).
 
-Il backend è online e non ha un link pubblico. Il dominio dell'app non è scritto in questo repository.
+Il backend è online. Dal 31 dicembre 2026 risponde anche su un dominio proprio (vedi «Dominio proprio per l'API»). L'indirizzo `laravel.cloud` dell'app non è scritto in questo repository.
 
 ## Come è configurato
 
@@ -11,7 +11,7 @@ Nessun segreto in questo file. Dove un valore è un segreto scrivo solo il nome.
 - **Applicazione** `orarium-api`, cartella `/backend`, ambiente `production`, EU Central (Francoforte), Flex 512 MiB e 1 vCPU. Dopo 5 minuti senza richieste l'app si spegne (scale to zero).
 - **Versioni:** PHP 8.4.28 e Laravel 13.44.1. Ho scelto PHP 8.4 perché è la versione su cui gira la CI.
 - **Database:** Laravel MySQL 8.4, Flex 512 MiB, 5 GiB, backup giornalieri con retention di 7 giorni. Il ridimensionamento automatico e l'endpoint pubblico sono spenti. Le credenziali le inietta Cloud: non le ho mai copiate.
-- **Variabili d'ambiente personalizzate:** `APP_KEY` (generata in locale, mai nel repository), `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_DRIVER=database`, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `CORS_ALLOWED_ORIGINS` (solo l'origine del frontend).
+- **Variabili d'ambiente personalizzate:** `APP_KEY` (generata in locale, mai nel repository), `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_DRIVER=database`, `QUEUE_CONNECTION=database`, `CACHE_STORE=database`, `CORS_ALLOWED_ORIGINS` (le origini del frontend, separate da virgola: dal 31 dicembre 2026 sono due, quella di `github.io` e quella del dominio proprio).
 - **Deploy:** push to deploy spento, deploy hook spento, accesso al repository in sola lettura. Il deploy parte dal pulsante **Deploy** della dashboard, che pubblica l'ultimo commit di `main`, oppure dal workflow descritto in «Rilascio con GitHub Actions».
 - **Comandi:** quelli predefiniti di Cloud. Di build: `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`. Di deploy: `php artisan migrate --force`. `php artisan optimize` non l'ho aggiunto: la baseline su Cloud è misurata con i comandi predefiniti, senza `optimize` ([PERFORMANCE.md](PERFORMANCE.md)).
 - **Controlli di salute:** `/up` per l'avvio e per la disponibilità; il controllo di vita è quello predefinito.
@@ -149,6 +149,31 @@ Dopo la corsa 9 la risposta alla scrittura ha anche l'intestazione `Allow: GET, 
 - Non ho guardato il carico sul database né il comportamento del frontend con le risposte 405 e 429.
 - Se `API_READ_ONLY` viene tolta dalle variabili, le scritture tornano aperte al rilascio successivo.
 
+## Dominio proprio per l'API (31 dicembre 2026)
+
+D-021 sceglie `francescocassese.dev`, comprato in Cloud, con il sottodominio `orarium-api` per l'API. Qui scrivo cosa ho fatto e cosa ho controllato (issue #226). Ho guardato le impostazioni di rete dell'ambiente il 31 dicembre 2026.
+
+**Cosa ho fatto.**
+- Nelle impostazioni di rete dell'ambiente `production` ho premuto **Connect domain** e ho scritto `orarium-api.francescocassese.dev`. La finestra dice «Create this subdomain of francescocassese.dev and connect it to this environment». L'unica opzione, «Enable wildcard domains», è rimasta spenta.
+- Prima il contatore dei domini propri diceva «Using 0 out of 10 custom domains included in your plan». Dopo il collegamento diceva «1 out of 10»: un sottodominio conta come un dominio proprio.
+- Lo stato è passato da «Connecting» a «Connected» in pochi minuti. Non ho scritto nessun record DNS a mano.
+- In `production` ho cambiato `CORS_ALLOWED_ORIGINS` da `https://francesco-cassese.github.io` a `https://francesco-cassese.github.io,https://orarium.francescocassese.dev`. Cloud ha mostrato la modifica come «pending». L'ho resa attiva con il workflow `deploy.yml` (D-017): commit `9d3a833`, job `deploy` in 1 minuto e 18 secondi, `deployment.succeeded` e `/up` a 200.
+
+**Cosa ho controllato.** Con `curl.exe` dal mio computer:
+
+| Richiesta | Quando | Risultato |
+|---|---|---|
+| `GET /up` su `orarium-api.francescocassese.dev` | prima del rilascio | 200 |
+| `GET /api/v1/health` | prima del rilascio | 200 |
+| `GET /api/v1/health` con `Origin: https://orarium.francescocassese.dev` | dopo il rilascio | 200, `access-control-allow-origin` con quell'origine |
+| `GET /api/v1/health` con `Origin: https://francesco-cassese.github.io` | dopo il rilascio | 200, `access-control-allow-origin` con quell'origine |
+
+Dopo il rilascio ho anche aperto nel browser il sito su `github.io`: l'elenco degli ingredienti compare e il paginatore funziona.
+
+**Limiti.**
+- Il frontend pubblicato non l'ho cambiato: l'origine nuova del CORS è accettata, ma per ora nessun sito la usa.
+- Non ho provato `fetch` con `credentials: 'include'` verso il sottodominio.
+
 ## Frontend su GitHub Pages
 
 Il frontend è pubblicato da `.github/workflows/pages.yml` (issue #180, PR #181), come previsto in D-016. Parte solo a mano e solo da `main`, come il rilascio del backend, ma senza approvazione: l'ambiente `github-pages` non ha revisori. Le impostazioni su GitHub sono in [REPOSITORY-SETUP.md](REPOSITORY-SETUP.md#pubblicazione-su-github-pages).
@@ -189,3 +214,4 @@ Con lo scale to zero, la prima richiesta dopo una pausa sveglia l'app. In due os
 - Il rifiuto del seeder della demo su una tabella piena, su Cloud: l'ho visto solo sul database locale.
 - Il rifiuto della build di Pages con il segreto vuoto o con la base sbagliata: non l'ho provato.
 - La prima visita al sito pubblicato dopo che l'app di Cloud è andata a riposo: non l'ho misurata.
+- Se le regole del bordo di Cloud (limite di richieste, firewall) valgono sul sottodominio proprio: la pagina «Domains» dice che valgono solo per i domini propri, ma non le ho provate.
