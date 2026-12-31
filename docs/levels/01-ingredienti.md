@@ -108,4 +108,4 @@ Non ho trovato test per:
 
 ## Prossimo livello
 
-Il Livello 2 non è ancora pianificato. Questo livello è chiuso, con il tag `level-01-optimized` e il rilascio `v0.1.0`. La misura finale della pagina è stata rifatta con il nuovo Chromium di Playwright 1.65.1, perché le misure dei due livelli siano confrontabili (D-014).
+Il Livello 2 è il login. Come lo faccio e quale dominio uso è scritto in D-021 (31 dicembre 2026): il codice non è ancora scritto. Questo livello è chiuso, con il tag `level-01-optimized` e il rilascio `v0.1.0`. La misura finale della pagina è stata rifatta con il nuovo Chromium di Playwright 1.65.1, perché le misure dei due livelli siano confrontabili (D-014).
