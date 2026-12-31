@@ -28,5 +28,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->ip());
         });
+
+        // Al massimo 5 tentativi di accesso al minuto per ogni coppia email e indirizzo IP.
+        RateLimiter::for('login', function (Request $request) {
+            // Se l'email manca o non è un testo (per esempio un array) uso una chiave vuota: l'errore lo darà la validazione.
+            $email = $request->input('email');
+            $email = is_string($email) ? strtolower($email) : '';
+
+            return Limit::perMinute(5)->by($email.'|'.$request->ip());
+        });
     }
 }
