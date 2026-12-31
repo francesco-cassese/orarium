@@ -593,6 +593,65 @@ Modo di migrare:
 - Se la prova con `prova.js` e `uso.ts` avrebbe dato un errore diverso con `allowJs` acceso: non l'ho provata prima di toglierlo.
 - Se nel repo restano altri riferimenti a JavaScript o a JSDoc: ho cercato nei file `.md` e `.json`, non in tutti i file.
 
+## D-021 — Login e dominio per il Livello 2 (livello 2)
+
+Decisa il 31 dicembre 2026 (issue #222). Questa decisione non cambia il codice: dice come faccio il login e quale dominio uso. Il codice viene dopo, in altre issue.
+
+**Contesto.** Il Livello 2 è il login. Oggi il frontend sta su `github.io` e l'API su `laravel.cloud` (D-016). Ho letto la pagina di Sanctum della versione 13.x. Per una SPA (l'applicazione React che gira nel browser) Sanctum non usa token: usa i cookie di sessione di Laravel. La pagina dice che SPA e API devono avere lo stesso dominio principale, ma possono stare su sottodomini diversi. Dice anche di non usare i token API per la propria SPA. Nella pagina «Authentication» della stessa versione ho letto che guard e provider non sono ruoli e permessi, e che per una SPA è meglio Sanctum, mentre Passport serve a chi ha bisogno di tutte le funzioni di OAuth2. Ho letto la pagina «Using the Fetch API» di MDN: `fetch` non manda i cookie verso un'altra origine, a meno che metta `credentials: 'include'`. Anche così un cookie con `SameSite` a `Strict` o `Lax` non parte tra siti diversi. Il server deve rispondere con `Access-Control-Allow-Credentials` e con l'origine esatta, non con `*`.
+
+Ho letto tre pagine di Laravel Cloud. Nella pagina «Domains»: sul piano Starter i domini propri sono 10 per organizzazione, e quelli in più costano 0,25 $ al mese. Le regole del bordo (risposte, limiti di richieste, firewall) valgono solo per i domini propri, non per quelli `laravel.cloud`. Nella pagina «Domain registration»: il dominio si compra da Network > Domains, acquisto e rinnovo si pagano a parte, i crediti del piano non valgono per i domini, e `.it`, `.fr` e `.us` non si possono comprare in Cloud. Nella pagina «DNS Management»: un dominio comprato in Cloud usa il DNS di Cloud. Quando lo collego a un ambiente, Cloud scrive i record e fa il certificato SSL. Dalla pagina del dominio posso anche creare i miei record, per esempio un `CNAME`, ma non sulla radice del dominio.
+
+Ho letto la pagina di GitHub «Managing a custom domain for your GitHub Pages site». Per un sottodominio si imposta il dominio nelle impostazioni del repository e si crea un record CNAME che punta a `<utente>.github.io`, senza il nome del repository. Quando si pubblica con un workflow (il mio caso), GitHub non crea il file `CNAME`. La pagina consiglia di aggiungere il dominio in GitHub prima di scrivere il record DNS, e sconsiglia i record con jolly (`*.example.com`), perché qualcuno potrebbe prendersi un sottodominio.
+
+**Opzioni valutate.** Ho letto le pagine il 31 dicembre 2026. I prezzi possono essere cambiati.
+
+Come faccio il login:
+- Sanctum con i cookie di sessione, con le rotte di login scritte da me: **scelta**.
+- Sanctum con i cookie di sessione e Laravel Fortify (un pacchetto che dà rotte e controller per registrazione, reset della password e verifica dell'email): scartata per ora. La pagina di Fortify non l'ho letta.
+- Token API di Sanctum per la SPA: scartata, la pagina dice di non usarli per la propria SPA.
+- Passport (OAuth2): scartata, la pagina «Authentication» lo indica per chi ha bisogno di tutte le funzioni di OAuth2.
+
+Dove sta il dominio:
+- Nessun dominio proprio: scartata. La sessione non funzionerebbe, perché frontend e API non avrebbero lo stesso dominio principale.
+- Il frontend servito dallo stesso server dell'API, senza un dominio nuovo: scartata. Cambierebbe D-016, e non ho letto come si fa su Cloud.
+- Passare al piano Growth (20 $/mese più il consumo) per avere un dominio gratis per il primo anno: scartata, per il costo.
+- Un dominio comprato altrove, con il DNS altrove o con i nameserver delegati a Cloud: scartata. Non mi serve, perché il suffisso che voglio si compra in Cloud.
+- Un dominio comprato in Laravel Cloud: **scelta**.
+
+Quale nome:
+- `orarium.com` nella ricerca di Cloud risulta occupato. Non ho cercato `orarium.dev` né `orarium.app`.
+- `francescocassese.com` costa 13,99 $ e `francescocassese.dev` 9,99 $, nella ricerca di Cloud.
+- Scelgo `francescocassese.dev`: mi serve per farmi trovare, e un dominio con il mio nome lo posso usare anche per altre app, con un sottodominio ciascuna.
+
+**Decisione.**
+- **Login:** Sanctum con i cookie di sessione (guard `web`), con le rotte di login scritte da me. Niente token per la SPA e niente Passport. Fortify lo valuto dopo, se mi servono il reset della password e la verifica dell'email.
+- **Dominio:** `francescocassese.dev`, comprato in Laravel Cloud, che ospita il DNS. Registrazione per 1 anno, con il rinnovo automatico acceso.
+- **Sottodomini:** `orarium.francescocassese.dev` per il frontend, su GitHub Pages (un `CNAME` verso `francesco-cassese.github.io`), e `orarium-api.francescocassese.dev` per l'API, collegato all'ambiente `production` di Cloud. Niente record con jolly, né in Cloud né in GitHub.
+- **`API_READ_ONLY` (D-019):** per ora resta com'è. Quando le scritture passano dietro il login lo tolgo, e il login decide chi scrive. Il limite di 60 richieste al minuto resta.
+- **Regola CORS (D-016):** l'API continua ad accettare una sola origine, quella esatta del frontend, che diventa `https://orarium.francescocassese.dev`. Non uso `*`. Quando scrivo il codice del login aggiungo `supports_credentials`.
+- **Ruoli e permessi:** per ora nessuno. Chi ha fatto il login può scrivere. Li decido quando ci saranno più persone con compiti diversi.
+- La configurazione del dominio (record DNS, GitHub Pages, collegamento all'ambiente) e il codice del login li faccio in altre issue, ciascuna con la sua pull request.
+
+**Conseguenze.**
+- Il dominio costa 9,99 $ l'anno più le tasse, a parte dal piano. Il rinnovo automatico è acceso: Cloud lo addebita 30 giorni prima della scadenza, quindi verso il 1 dicembre 2027. Se lo spengo e mi dimentico, il frontend e il login smettono di funzionare.
+- Finché non faccio la configurazione, il frontend e l'API restano sugli indirizzi `github.io` e `laravel.cloud` di D-016.
+- Con le regole del bordo sul dominio proprio potrò provare il limite di richieste di Cloud (D-019).
+- Lo stesso dominio può servire altre app, con altri sottodomini.
+
+**Provato il 31 dicembre 2026.** Ho comprato `francescocassese.dev` in Laravel Cloud. Nella pagina di acquisto il prezzo è 9,99 $ per 1 anno. In fattura le tasse (voce «taxes») sono 2,20 $, e il totale è 12,19 $. Nella scheda del dominio (Network > Domains) il registrar e i nameserver sono Laravel Cloud, il rinnovo è il 31 dicembre 2027, il rinnovo automatico è acceso a 9,99 $ l'anno e la privacy WHOIS è inclusa. L'ambiente è «Not connected».
+
+**Non verificato.**
+- Se un sottodominio conta come dominio proprio nel limite di 10 dello Starter. Un estratto di ricerca parlava anche di 1 dominio per ambiente, ma la pagina intera di «Domains» non lo dice.
+- Quanto costerà il rinnovo con le tasse.
+- Cosa succede dopo la scadenza del dominio, e dove si spegne il rinnovo automatico: non l'ho letto.
+- Se funziona il `CNAME` verso `github.io` scritto nel DNS di Cloud, e se GitHub Pages dà il certificato HTTPS al sottodominio (la pagina di GitHub dice che può servire fino a 24 ore).
+- Se `fetch` con `credentials: 'include'` manda il cookie tra i due sottodomini: non l'ho provato.
+- Il cookie di sessione con il punto davanti vale per tutti i sottodomini di `francescocassese.dev`, anche per altre app. Non ho letto come si limita.
+- Se il limite di richieste di Cloud (D-019) funziona sul dominio proprio: la pagina dice che le regole del bordo valgono solo lì, ma non l'ho provato.
+- La pagina di Laravel Fortify: non l'ho letta.
+
+**Rivalutare se.** Il rinnovo del dominio costa molto più di 9,99 $. Il cookie non passa tra i due sottodomini. Metto altre app sullo stesso dominio e il cookie condiviso diventa un problema. Mi servono il reset della password o la verifica dell'email (allora guardo Fortify). Serve più di un tipo di utente.
+
 ## Registro
 
 | ID    | Data       | Decisione                               | Livello |
@@ -617,3 +676,4 @@ Modo di migrare:
 | D-018 | 2026-12-10 | Dati della demo: elenco scritto a mano   | Deploy  |
 | D-019 | 2026-12-10 | Protezione dagli abusi dell'API pubblica | Deploy  |
 | D-020 | 2026-12-12 | Migrazione a TypeScript: la strategia    | TypeScript |
+| D-021 | 2026-12-31 | Login e dominio per il Livello 2         | 2       |
