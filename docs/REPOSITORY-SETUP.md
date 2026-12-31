@@ -36,7 +36,7 @@ Il 2026-11-02 ho verificato che il blocco funziona: nella PR #48, un test fallit
 - Descrizione: «Pianificazione di produzione e scorte per laboratori alimentari, costruita un livello alla volta con Laravel e React, con CI, controlli di qualità e misure di prestazioni.»
 - Argomenti (topics): `docker`, `github-actions`, `k6`, `laravel`, `mysql`, `performance`, `php`, `react`, `redis`, `vite`.
 - Immagine di anteprima: caricata il 2026-11-03 (1280×640 px, originale, solo testo e colori).
-- Il campo Website contiene l'indirizzo della demo, `https://francesco-cassese.github.io/orarium/`, dal 2026-12-10. Verificato dalla pagina del repository il 2026-12-10.
+- Il campo Website contiene l'indirizzo della demo, `https://orarium.francescocassese.dev/`, dal 2026-12-31. Verificato dalla pagina del repository il 2026-12-31.
 
 ## Ambiente `production` (rilascio)
 
@@ -50,6 +50,6 @@ Il 2026-11-02 ho verificato che il blocco funziona: nella PR #48, un test fallit
 ## Pubblicazione su GitHub Pages
 
 **Stato: attivo dal 2026-12-10.** Verificato dalle impostazioni di GitHub il 2026-12-10. Lo usa il workflow `pages.yml`.
-- **Sorgente di Pages:** GitHub Actions (Impostazioni, Pages, «Build and deployment»). Uso il dominio predefinito `francesco-cassese.github.io`, senza dominio personalizzato. «Enforce HTTPS» è acceso e, con il dominio predefinito, GitHub non lo lascia spegnere.
+- **Sorgente di Pages:** GitHub Actions (Impostazioni, Pages, «Build and deployment»). Dal 2026-12-31 il dominio personalizzato è `orarium.francescocassese.dev` (Impostazioni, Pages, «Custom domain»), con «DNS check successful». «Enforce HTTPS» è spuntata: l'ho spuntata io il 2026-12-31, dopo che per qualche minuto la casella era grigia. Il dominio `francescocassese.dev` è verificato nelle impostazioni del mio profilo (Pages, «Verified domains»), con un record `TXT` nel DNS di Cloud che deve restare. Il record `CNAME` `orarium` punta a `francesco-cassese.github.io`. Verificato dalle impostazioni di GitHub il 2026-12-31.
 - **Ambiente `github-pages`:** l'ha creato GitHub. Rami consentiti: solo `main` (1 ramo e 0 tag). Nessun revisore richiesto e nessun timer di attesa. Il bypass degli amministratori è acceso, come lo propone GitHub. Il workflow parte comunque solo a mano.
-- **Segreto:** `VITE_API_BASE_URL`, segreto del repository e non dell'ambiente, con l'indirizzo dell'API completo di `/api/v1`. Finisce nel codice pubblicato, quindi chiunque apra il sito lo può leggere: è un valore pubblico. L'ho salvato come segreto solo perché i log di una corsa non lo mostrino, e questo non lo rende privato. Non è scritto in nessun file della repository.
+- **Segreto:** `VITE_API_BASE_URL`, segreto del repository e non dell'ambiente, con l'indirizzo dell'API completo di `/api/v1`. Finisce nel codice pubblicato, quindi chiunque apra il sito lo può leggere: è un valore pubblico. L'ho salvato come segreto solo perché i log di una corsa non lo mostrino, e questo non lo rende privato. Dal 2026-12-31 è l'indirizzo di `orarium-api.francescocassese.dev`, che è scritto in D-021 e in `DEPLOY.md` perché è un valore pubblico: il segreto serve solo a non mostrarlo nei log.

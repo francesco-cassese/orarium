@@ -171,7 +171,7 @@ D-021 sceglie `francescocassese.dev`, comprato in Cloud, con il sottodominio `or
 Dopo il rilascio ho anche aperto nel browser il sito su `github.io`: l'elenco degli ingredienti compare e il paginatore funziona.
 
 **Limiti.**
-- Il frontend pubblicato non l'ho cambiato: l'origine nuova del CORS è accettata, ma per ora nessun sito la usa.
+- Quando ho fatto questi controlli il frontend pubblicato era ancora su `github.io`: l'ho spostato dopo (vedi «Frontend su GitHub Pages»).
 - Non ho provato `fetch` con `credentials: 'include'` verso il sottodominio.
 
 ## Frontend su GitHub Pages
@@ -180,7 +180,7 @@ Il frontend è pubblicato da `.github/workflows/pages.yml` (issue #180, PR #181)
 
 Ha tre job:
 1. **Controllo della CI:** i job `backend` e `frontend` devono essere riusciti su quel commit, come in `deploy.yml`.
-2. **Build:** `pnpm exec vite build --base=/orarium/`, perché il sito sta su `https://francesco-cassese.github.io/orarium/` e non sulla radice. L'indirizzo dell'API viene dal segreto `VITE_API_BASE_URL`, un valore pubblico che tengo solo fuori dai log: finisce nel codice del sito. Il job si ferma se il segreto è vuoto o se `dist/index.html` non contiene `/orarium/assets/`.
+2. **Build:** `pnpm exec vite build --base=/`, perché dal 31 dicembre 2026 il sito sta sulla radice di `https://orarium.francescocassese.dev/`. Il 10 dicembre stava su `https://francesco-cassese.github.io/orarium/` e la base era `/orarium/`. L'indirizzo dell'API viene dal segreto `VITE_API_BASE_URL`, un valore pubblico che tengo solo fuori dai log: finisce nel codice del sito. Il job si ferma se il segreto è vuoto o se `dist/index.html` non contiene `src="/assets/`.
 3. **Pubblicazione:** `upload-pages-artifact` v5.0.0 e `deploy-pages` v5.0.1, fissate al commit. Ho confrontato i due commit con i tag su GitHub (`git ls-remote`) e coincidono. Alla fine un `curl` controlla che la pagina risponda.
 
 ### La prova del 10 dicembre 2026
@@ -196,6 +196,25 @@ Ho avviato il workflow due volte, la seconda per sbaglio, a pochi minuti dalla p
 - Non ho guardato cosa vede un visitatore alla prima richiesta dopo che l'app di Cloud è andata a riposo. Le misure dell'avvio a freddo sono nella sezione sotto, ma non sul sito pubblicato.
 - Il sito l'ho guardato solo dal mio computer.
 - Non so se la seconda corsa abbia aspettato la prima: il gruppo `pages` è fatto per non annullare quella in corso, ma non l'ho osservato.
+
+### Il passaggio al dominio proprio (31 dicembre 2026)
+
+Issue #229, in due pull request: la #230 (la base di `pages.yml`) e quella che ha scritto questa sezione. L'ordine dei passi:
+1. Ho cambiato il segreto `VITE_API_BASE_URL` con l'indirizzo di `orarium-api.francescocassese.dev`, con `/api/v1` in fondo.
+2. Ho verificato `francescocassese.dev` nelle impostazioni del mio profilo (Pages, «Verified domains»), seguendo la pagina di GitHub «Verifying your custom domain for GitHub Pages». Ho creato il record `TXT` `_github-pages-challenge-francesco-cassese` nel DNS di Cloud, e `Resolve-DnsName` lo mostrava prima che premessi Verify. GitHub ha risposto «Successfully verified francescocassese.dev». Il record resta nel DNS.
+3. Ho creato in Cloud il record `CNAME` `orarium`, verso `francesco-cassese.github.io`, con TTL 300. `Resolve-DnsName orarium.francescocassese.dev -Type CNAME` lo mostrava.
+4. In Settings, Pages, ho scritto `orarium.francescocassese.dev` in «Custom domain» e ho salvato: «DNS check successful». Subito dopo ho lanciato il workflow `Pages` (corsa 3, 55 secondi, riuscita).
+
+**Cosa ho controllato.**
+- `https://orarium.francescocassese.dev/` risponde 200 (`curl.exe`), e `ssl_verify_result` è 0: il certificato è valido per quel nome.
+- Nel browser il sito funziona: l'elenco, il paginatore e la ricerca.
+- Subito dopo la corsa, «Enforce HTTPS» era grigia, con la scritta «Unavailable for your site because a certificate has not yet been issued for your domain», anche se HTTPS rispondeva già. Con la casella grigia, `https://francesco-cassese.github.io/orarium/` rispondeva 301 verso `http://orarium.francescocassese.dev/`. Qualche minuto dopo la casella era cliccabile e l'ho spuntata io. Da allora lo stesso indirizzo risponde 301 verso `https://orarium.francescocassese.dev/`.
+
+**Limiti.**
+- Non ho misurato quanto è durato il momento tra il salvataggio del dominio in GitHub e la fine del workflow, in cui il sito costruito con la base `/orarium/` poteva non trovare i suoi file: non l'ho guardato.
+- Non so perché «Enforce HTTPS» fosse grigia mentre HTTPS rispondeva già con un certificato valido.
+- La vecchia origine `https://francesco-cassese.github.io` è ancora in `CORS_ALLOWED_ORIGINS`.
+- Non ho provato `fetch` con `credentials: 'include'` verso il sottodominio.
 
 ## Avvio a freddo
 
